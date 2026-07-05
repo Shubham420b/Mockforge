@@ -1,4 +1,4 @@
-import { FakeProvider, GenerationValidationError } from '@mockforge/llm';
+import { FakeProvider, GenerationValidationError, LlmRequestError } from '@mockforge/llm';
 import type { LlmProvider } from '@mockforge/llm';
 import type { DescribeMockInput, GeneratedMock } from '@mockforge/shared';
 import { describe, expect, it } from 'vitest';
@@ -8,15 +8,26 @@ import { GenerationService } from './generation.service';
 
 const input: DescribeMockInput = { protocol: 'rest', description: 'a list of orders' };
 
-/** Fails `failures` times, then delegates to FakeProvider. */
+/** Skips real backoff waits and records the delays that were requested. */
+function instantSleep(delays: number[]) {
+  return (ms: number): Promise<void> => {
+    delays.push(ms);
+    return Promise.resolve();
+  };
+}
+
+/** Fails `failures` times with the given error, then delegates to FakeProvider. */
 class FlakyProvider implements LlmProvider {
   private readonly inner = new FakeProvider();
-  constructor(private failures: number) {}
+  constructor(
+    private failures: number,
+    private readonly error: Error = new GenerationValidationError('bad output'),
+  ) {}
 
   generateFromDescription(describeInput: DescribeMockInput): Promise<GeneratedMock> {
     if (this.failures > 0) {
       this.failures -= 1;
-      return Promise.reject(new GenerationValidationError('bad output'));
+      return Promise.reject(this.error);
     }
     return this.inner.generateFromDescription(describeInput);
   }
@@ -43,8 +54,21 @@ describe('GenerationService', () => {
     );
   });
 
-  it('retries once after a validation failure', async () => {
-    const service = new GenerationService(new FlakyProvider(1));
+  it('retries with exponential backoff after failures', async () => {
+    const delays: number[] = [];
+    const service = new GenerationService(new FlakyProvider(2), instantSleep(delays));
+
+    const result = await service.describeMock(input);
+
+    expect(result.config.protocol).toBe('rest');
+    expect(delays).toEqual([500, 1000]);
+  });
+
+  it('retries transient request errors (e.g. upstream 503) too', async () => {
+    const service = new GenerationService(
+      new FlakyProvider(1, new LlmRequestError('status 503')),
+      instantSleep([]),
+    );
 
     const result = await service.describeMock(input);
 
@@ -52,7 +76,7 @@ describe('GenerationService', () => {
   });
 
   it('gives up after the bounded retries are exhausted', async () => {
-    const service = new GenerationService(new FlakyProvider(2));
+    const service = new GenerationService(new FlakyProvider(3), instantSleep([]));
 
     await expect(service.describeMock(input)).rejects.toBeInstanceOf(GenerationValidationError);
   });
