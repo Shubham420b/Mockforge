@@ -1,6 +1,10 @@
 packages:
   - packages/*
   - apps/*
+# One graphql instance everywhere: duplicate majors across yoga's toolchain
+# produce schemas whose introspection breaks GraphiQL.
+overrides:
+  graphql: ^16.11.0
 allowBuilds:
   argon2: true
   '@prisma/engines': true
