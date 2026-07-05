@@ -68,25 +68,25 @@ loads config → live URL served. Per-mock stateful data lives in Redis.
 
 One language end to end (TypeScript) to keep a solo build coherent.
 
-| Layer             | Choice                        | Why                                                             |
-| ----------------- | ----------------------------- | --------------------------------------------------------------- |
-| Language          | TypeScript (strict)           | Type safety across the whole stack                              |
-| Monorepo          | pnpm workspaces               | Share types + provider layer between apps                       |
-| Backend / runtime | Node.js + **Fastify**         | Fast, first-class TS, built-in schema validation, plugins       |
-| GraphQL           | **graphql-js + GraphQL Yoga** | Build schemas dynamically at runtime; supports subscriptions/WS |
-| WebSocket         | **ws** (+ Yoga for GQL subs)  | Simple, battle-tested                                           |
-| Database          | PostgreSQL + **Prisma**       | Type-safe queries, migrations, great DX                         |
-| State / cache     | Redis + **ioredis**           | Per-mock CRUD state, rate limits, response cache                |
-| Validation        | **Zod**                       | TS-first runtime validation; used for LLM output + env + DTOs   |
-| Frontend          | React + TS + **Vite**         | Fast dev, modern tooling                                        |
-| Server state      | **TanStack Query**            | Caching, fetching, mutations without hand-rolled state          |
-| Forms             | react-hook-form + Zod         | Validated forms with minimal boilerplate                        |
-| Styling           | Tailwind CSS                  | Consistent, fast UI; see frontend design notes                  |
-| GraphQL explorer  | **GraphiQL** (embedded)       | Satisfies FR-3.2 without building an explorer                   |
-| Logging           | **pino**                      | Structured logs, integrates with Fastify                        |
-| Testing           | **Vitest** + Supertest        | Fast unit/integration; Playwright optional for e2e              |
-| Lint / format     | ESLint + Prettier             | Enforced, not optional                                          |
-| Git hooks         | Husky + lint-staged           | Quality gates before every commit                               |
+| Layer             | Choice                          | Why                                                                     |
+| ----------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| Language          | TypeScript (strict)             | Type safety across the whole stack                                      |
+| Monorepo          | pnpm workspaces                 | Share types + provider layer between apps                               |
+| Backend / runtime | Node.js + **Fastify**           | Fast, first-class TS, built-in schema validation, plugins               |
+| GraphQL           | **graphql-js + GraphQL Yoga**   | Build schemas dynamically at runtime; supports subscriptions/WS         |
+| WebSocket         | **ws** (+ Yoga for GQL subs)    | Simple, battle-tested                                                   |
+| Database          | PostgreSQL + **Prisma**         | Type-safe queries, migrations, great DX                                 |
+| State / cache     | Redis + **ioredis**             | Per-mock CRUD state, rate limits, response cache                        |
+| Validation        | **Zod**                         | TS-first runtime validation; used for LLM output + env + DTOs           |
+| Frontend          | React + TS + **Vite**           | Fast dev, modern tooling                                                |
+| Server state      | **TanStack Query**              | Caching, fetching, mutations without hand-rolled state                  |
+| Forms             | react-hook-form + Zod           | Validated forms with minimal boilerplate                                |
+| Styling           | Tailwind CSS                    | Consistent, fast UI; see frontend design notes                          |
+| GraphQL explorer  | **GraphiQL** (embedded)         | Satisfies FR-3.2 without building an explorer                           |
+| Logging           | **pino**                        | Structured logs, integrates with Fastify                                |
+| Testing           | **Vitest** + `fastify.inject()` | Fast unit/integration without port binding; Playwright optional for e2e |
+| Lint / format     | ESLint + Prettier               | Enforced, not optional                                                  |
+| Git hooks         | Husky + lint-staged             | Quality gates before every commit                                       |
 
 **LLM access:** via a provider abstraction only (see §5). Default provider is a
 free-tier model (Gemini Flash or Groq). No provider SDK is imported anywhere
@@ -277,8 +277,9 @@ well-named, well-tested code, not a framework.
 - **Test the core logic that would be embarrassing to get wrong:** LLM-output
   validation, the schema→N-records generator, config interpretation, stateful
   CRUD, error/latency behaviour. These are pure and cheap to test — cover them.
-- Unit tests with Vitest; API/integration tests with Supertest against the
-  Fastify app using a `FakeProvider` and a test DB.
+- Unit tests with Vitest; API/integration tests via Fastify's built-in
+  `app.inject()` (no Supertest, no port binding) against the Fastify app using
+  a `FakeProvider` and a test DB.
 - Tests must not call a real LLM or hit the network.
 - A feature is not done until its core paths have tests and they pass.
 - Write the test at the same time as the code, not "later".
