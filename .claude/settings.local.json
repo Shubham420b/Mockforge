@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Skill(fewer-permission-prompts)",
+      "Skill(fewer-permission-prompts:*)",
+      "Bash(xargs -I{} cat {})",
+      "Bash(awk '{print $1, $2}')"
+    ]
+  }
+}

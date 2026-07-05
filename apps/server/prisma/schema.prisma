@@ -1,11 +1,40 @@
-// Models land with the data-model slice (users, mocks). Until then this file
-// only pins the datasource and client generator.
-
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  mocks        Mock[]
+}
+
+// A mock is data: `config` holds the full validated mock configuration
+// (shared zod schema) that the runtime interprets. `publicId` is the
+// unguessable id used in live URLs (FR-6.1, §10 security).
+model Mock {
+  id        String       @id @default(uuid())
+  publicId  String       @unique
+  name      String
+  protocol  MockProtocol
+  config    Json
+  isEnabled Boolean      @default(true)
+  ownerId   String
+  owner     User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([ownerId])
+}
+
+enum MockProtocol {
+  rest
+  graphql
+  websocket
 }

@@ -5,6 +5,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3001),
   DATABASE_URL: z.url(),
   REDIS_URL: z.url(),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   LLM_PROVIDER: z.enum(['fake', 'gemini', 'groq']).default('fake'),
   LLM_API_KEY: z.string().optional(),
 });

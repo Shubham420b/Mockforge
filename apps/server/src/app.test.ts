@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildApp } from './app';
+import { buildTestApp } from './test/test-app';
 
 describe('GET /health', () => {
   it('returns 200 with ok status', async () => {
-    const app = await buildApp();
+    const app = await buildTestApp();
 
     const response = await app.inject({ method: 'GET', url: '/health' });
 

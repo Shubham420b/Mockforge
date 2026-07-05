@@ -5,6 +5,7 @@ import { loadEnv } from './env';
 const validEnv = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
+  JWT_SECRET: 'a-test-only-secret-of-at-least-32-chars',
 };
 
 describe('loadEnv', () => {
@@ -22,5 +23,9 @@ describe('loadEnv', () => {
 
   it('rejects an invalid PORT', () => {
     expect(() => loadEnv({ ...validEnv, PORT: 'not-a-number' })).toThrow(/PORT/);
+  });
+
+  it('rejects a too-short JWT_SECRET', () => {
+    expect(() => loadEnv({ ...validEnv, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
 });

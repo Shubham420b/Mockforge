@@ -2,6 +2,7 @@ packages:
   - packages/*
   - apps/*
 allowBuilds:
+  argon2: true
   '@prisma/engines': true
   esbuild: true
   prisma: true
