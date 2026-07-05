@@ -5,6 +5,10 @@ export function liveMockUrl(publicId: string, resource: string): string {
   return `${SERVER_ORIGIN}/mock/${publicId}/${resource}`;
 }
 
+export function liveGraphqlUrl(publicId: string): string {
+  return `${SERVER_ORIGIN}/mock/${publicId}/graphql`;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

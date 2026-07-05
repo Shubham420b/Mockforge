@@ -10,19 +10,19 @@ import type { LlmProvider } from './provider';
  */
 export class FakeProvider implements LlmProvider {
   generateFromDescription(input: DescribeMockInput): Promise<GeneratedMock> {
-    return Promise.resolve(this.cannedMock(input.description));
+    return Promise.resolve(this.cannedMock(input.description, input.protocol === 'graphql'));
   }
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
-    return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example'));
+    return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example', false));
   }
 
-  private cannedMock(description: string): GeneratedMock {
+  private cannedMock(description: string, isGraphql: boolean): GeneratedMock {
     return generatedMockSchema.parse({
       name: description.slice(0, 100),
       description,
       config: {
-        protocol: 'rest',
+        ...(isGraphql ? { protocol: 'graphql', typeName: 'Item' } : { protocol: 'rest' }),
         resource: 'items',
         fields: [
           { name: 'id', type: 'uuid' },

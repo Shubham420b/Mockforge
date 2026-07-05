@@ -1,18 +1,24 @@
-import type { DescribeMockInput, ExampleResponseInput } from '@mockforge/shared';
+import type { DescribeMockInput, ExampleResponseInput, MockProtocol } from '@mockforge/shared';
 
-const OUTPUT_CONTRACT = `Respond with ONLY a JSON object (no markdown, no commentary) of this exact shape:
+function outputContract(protocol: Exclude<MockProtocol, 'websocket'>): string {
+  const graphqlExtras =
+    protocol === 'graphql'
+      ? `\n    "typeName": "<PascalCase singular type name for the resource, e.g. \\"Order\\">",`
+      : '';
+
+  return `Respond with ONLY a JSON object (no markdown, no commentary) of this exact shape:
 {
   "name": "<short human-readable mock name>",
   "description": "<one-sentence summary>",
   "config": {
-    "protocol": "rest",
+    "protocol": "${protocol}",${graphqlExtras}
     "resource": "<kebab-case plural resource name, e.g. \\"orders\\">",
     "fields": [
       {
-        "name": "<fieldName>",
+        "name": "<camelCase field name, alphanumeric only>",
         "type": "string" | "number" | "boolean" | "date" | "uuid" | "email" | "url" | "enum" | "object" | "array",
         "semantic": "<optional hint for realistic values, e.g. personName, price, city, companyName>",
-        "enumValues": ["<required when type is enum>"],
+        "enumValues": ["<required when type is enum; lowercase single words>"],
         "min": <optional number lower bound>,
         "max": <optional number upper bound>,
         "fields": [<nested field objects, required when type is object>],
@@ -28,16 +34,23 @@ Rules:
 - Field names are camelCase. Dates are ISO 8601 strings.
 - Every record in sampleRecords must contain every field, with realistic values (real-looking names, plausible prices, consistent relationships).
 - Include an "id" field of type "uuid" unless the description says otherwise.`;
+}
 
 export function buildDescribePrompt(input: DescribeMockInput): string {
-  return `You design mock REST APIs. A developer describes the endpoint they need; you produce the resource schema and sample data.
+  const protocol = input.protocol === 'graphql' ? 'graphql' : 'rest';
+  const intro =
+    protocol === 'graphql'
+      ? 'You design mock GraphQL APIs. A developer describes the domain they need; you produce the object type schema and sample data.'
+      : 'You design mock REST APIs. A developer describes the endpoint they need; you produce the resource schema and sample data.';
+
+  return `${intro}
 
 Developer's description:
 """
 ${input.description}
 """
 
-${OUTPUT_CONTRACT}`;
+${outputContract(protocol)}`;
 }
 
 export function buildInferPrompt(input: ExampleResponseInput): string {
@@ -49,5 +62,5 @@ Example response:
 ${input.exampleJson}
 """
 ${context}
-${OUTPUT_CONTRACT}`;
+${outputContract('rest')}`;
 }

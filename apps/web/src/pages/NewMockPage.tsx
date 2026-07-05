@@ -1,4 +1,4 @@
-import type { GeneratedMock } from '@mockforge/shared';
+import type { GeneratedMock, MockProtocol } from '@mockforge/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -27,6 +27,7 @@ const EXAMPLE_PLACEHOLDER = `{
 export function NewMockPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<CreationMode>('describe');
+  const [protocol, setProtocol] = useState<Exclude<MockProtocol, 'websocket'>>('rest');
   const [description, setDescription] = useState('');
   const [exampleJson, setExampleJson] = useState('');
   const [draft, setDraft] = useState<GeneratedMock | null>(null);
@@ -45,7 +46,7 @@ export function NewMockPage() {
   const generate = async () => {
     const generated =
       mode === 'describe'
-        ? await describe.mutateAsync({ protocol: 'rest', description })
+        ? await describe.mutateAsync({ protocol, description })
         : await infer.mutateAsync({
             exampleJson,
             description: description.trim() === '' ? undefined : description,
@@ -98,6 +99,28 @@ export function NewMockPage() {
           ))}
         </div>
 
+        {mode === 'describe' ? (
+          <div className="mb-4">
+            <FieldLabel>Protocol</FieldLabel>
+            <div className="flex gap-2">
+              {(['rest', 'graphql'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setProtocol(option)}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${
+                    protocol === option
+                      ? 'border-indigo-500 bg-indigo-950 text-indigo-300'
+                      : 'border-slate-700 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {mode === 'example' ? (
           <div className="mb-4">
             <FieldLabel>Example JSON response</FieldLabel>
@@ -142,7 +165,7 @@ export function NewMockPage() {
         <ErrorText>{generation.error?.message}</ErrorText>
       </Card>
 
-      {draft && draft.config.protocol === 'rest' ? (
+      {draft ? (
         <>
           <ConfigPreview config={draft.config} />
 

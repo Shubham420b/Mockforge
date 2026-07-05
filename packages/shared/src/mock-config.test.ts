@@ -57,6 +57,25 @@ describe('mockConfigSchema', () => {
   });
 });
 
+describe('graphql config variant', () => {
+  it('accepts a graphql config with a PascalCase typeName', () => {
+    const parsed = mockConfigSchema.parse({
+      ...validConfig,
+      protocol: 'graphql',
+      typeName: 'Order',
+    });
+
+    expect(parsed.protocol).toBe('graphql');
+  });
+
+  it('rejects a graphql config without a typeName or with a bad one', () => {
+    expect(() => mockConfigSchema.parse({ ...validConfig, protocol: 'graphql' })).toThrow();
+    expect(() =>
+      mockConfigSchema.parse({ ...validConfig, protocol: 'graphql', typeName: 'bad name' }),
+    ).toThrow();
+  });
+});
+
 describe('generatedMockSchema', () => {
   it('accepts a full generated mock', () => {
     const parsed = generatedMockSchema.parse({

@@ -1,22 +1,17 @@
 import { randomUUID } from 'node:crypto';
 
-import type { Latency, MockConfig, RestMockConfig } from '@mockforge/shared';
+import type { RestMockConfig } from '@mockforge/shared';
 
-import { buildSeedRecords } from '../data/generator';
-import { createRng } from '../data/rng';
-import type { MockStateRecord, MockStateStore } from '../state/mock-state-store';
-
+import { gateMockRequest } from '../mock-gate';
+import type { MockConfigReader } from '../mock-gate';
 import {
-  InjectedFaultError,
   MockEndpointNotFoundError,
   RecordConflictError,
   RecordNotFoundError,
-} from './runtime.errors';
+} from '../runtime.errors';
+import type { MockStateRecord, MockStateStore } from '../state/mock-state-store';
 
-/** The narrow read surface the runtime needs (§7 ISP) — not the full repository. */
-export interface MockConfigReader {
-  findByPublicId(publicId: string): Promise<{ config: MockConfig; isEnabled: boolean } | null>;
-}
+export type { MockConfigReader } from '../mock-gate';
 
 export interface ListQuery {
   limit: number;
@@ -151,36 +146,16 @@ export class RestRuntimeEngine {
     }
   }
 
-  /** Resolve + gate the mock, apply behaviour (latency, error injection), lazily seed. */
+  /** Gate the request (shared behaviour/seeding), then check the resource segment. */
   private async prepare(publicId: string, resource: string): Promise<RestMockConfig> {
-    const mock = await this.reader.findByPublicId(publicId);
-    if (!mock || !mock.isEnabled || mock.config.protocol !== 'rest') {
+    const { config } = await gateMockRequest(this.reader, this.store, publicId, 'rest', {
+      random: this.random,
+      sleep: this.sleep,
+    });
+    if (config.protocol !== 'rest' || config.resource !== resource) {
       throw new MockEndpointNotFoundError();
-    }
-    const config = mock.config;
-    if (config.resource !== resource) {
-      throw new MockEndpointNotFoundError();
-    }
-
-    const latency = this.resolveLatency(config.behavior.latencyMs);
-    if (latency > 0) {
-      await this.sleep(latency);
-    }
-    if (config.behavior.errorRate > 0 && this.random() < config.behavior.errorRate) {
-      throw new InjectedFaultError();
-    }
-
-    if (!(await this.store.exists(publicId))) {
-      await this.store.putMany(publicId, buildSeedRecords(config, createRng(publicId)));
     }
     return config;
-  }
-
-  private resolveLatency(latency: Latency): number {
-    if (typeof latency === 'number') {
-      return latency;
-    }
-    return latency.minMs + Math.floor(this.random() * (latency.maxMs - latency.minMs + 1));
   }
 
   private async requireRecord(publicId: string, id: string): Promise<MockStateRecord> {

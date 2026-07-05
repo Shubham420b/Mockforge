@@ -28,7 +28,12 @@ const MAX_RECORD_COUNT = 1000;
  * objects and `item` the element shape of arrays.
  */
 export const mockFieldSchema = z.object({
-  name: z.string().min(1).max(64),
+  // Constrained to names valid in both JSON and GraphQL SDL.
+  name: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Za-z][A-Za-z0-9_]*$/, 'field names must be alphanumeric (camelCase)'),
   type: fieldTypeSchema,
   semantic: z.string().max(64).optional(),
   enumValues: z.array(z.string()).min(1).max(50).optional(),
@@ -62,8 +67,8 @@ export const mockBehaviorSchema = z.object({
 });
 export type MockBehavior = z.infer<typeof mockBehaviorSchema>;
 
-export const restMockConfigSchema = z.object({
-  protocol: z.literal('rest'),
+/** The protocol-agnostic core every mock shares (§2: one config model). */
+const dataMockCoreSchema = z.object({
   resource: z
     .string()
     .min(1)
@@ -75,10 +80,28 @@ export const restMockConfigSchema = z.object({
   recordCount: z.number().int().min(1).max(MAX_RECORD_COUNT).optional(),
   behavior: mockBehaviorSchema.default({ latencyMs: 0, errorRate: 0 }),
 });
+
+export const restMockConfigSchema = dataMockCoreSchema.extend({
+  protocol: z.literal('rest'),
+});
 export type RestMockConfig = z.infer<typeof restMockConfigSchema>;
 
-/** GraphQL and WebSocket variants join this union in their own slices. */
-export const mockConfigSchema = z.discriminatedUnion('protocol', [restMockConfigSchema]);
+export const graphqlMockConfigSchema = dataMockCoreSchema.extend({
+  protocol: z.literal('graphql'),
+  /** GraphQL object type name derived from the resource (e.g. "Order" for orders). */
+  typeName: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[A-Z][A-Za-z0-9]*$/, 'typeName must be PascalCase (e.g. "Order")'),
+});
+export type GraphqlMockConfig = z.infer<typeof graphqlMockConfigSchema>;
+
+/** The WebSocket variant joins this union in its own slice. */
+export const mockConfigSchema = z.discriminatedUnion('protocol', [
+  restMockConfigSchema,
+  graphqlMockConfigSchema,
+]);
 export type MockConfig = z.infer<typeof mockConfigSchema>;
 
 /**

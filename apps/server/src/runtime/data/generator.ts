@@ -1,9 +1,17 @@
-import type { MockField, RestMockConfig } from '@mockforge/shared';
+import type { MockField } from '@mockforge/shared';
 
 import { createRng } from './rng';
 import type { Rng } from './rng';
 
 export type GeneratedRecord = Record<string, unknown>;
+
+/** The protocol-agnostic slice of a mock config the generator needs. */
+export interface SeedableMockConfig {
+  resource: string;
+  fields: MockField[];
+  sampleRecords: Record<string, unknown>[];
+  recordCount?: number;
+}
 
 const DEFAULT_SEED_COUNT = 5;
 const DEFAULT_NUMBER_MIN = 1;
@@ -232,7 +240,7 @@ function recordFromFields(rng: Rng, fields: readonly MockField[]): GeneratedReco
 }
 
 export function generateRecords(
-  config: RestMockConfig,
+  config: SeedableMockConfig,
   count: number,
   rng: Rng,
 ): GeneratedRecord[] {
@@ -248,7 +256,7 @@ function withId(record: GeneratedRecord, rng: Rng): GeneratedRecord {
  * user reviewed), expanded locally up to recordCount — never via the LLM.
  */
 export function buildSeedRecords(
-  config: RestMockConfig,
+  config: SeedableMockConfig,
   rng: Rng = createRng(config.resource),
 ): GeneratedRecord[] {
   const samples = config.sampleRecords.map((record) => withId(record, rng));

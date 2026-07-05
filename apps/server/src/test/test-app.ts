@@ -6,6 +6,7 @@ import { AuthService } from '../modules/auth/auth.service';
 import { Argon2PasswordHasher } from '../modules/auth/password-hasher';
 import { GenerationService } from '../modules/generation/generation.service';
 import { MocksService } from '../modules/mocks/mocks.service';
+import { GraphqlRuntimeEngine } from '../runtime/graphql/graphql-runtime';
 import { RestRuntimeEngine } from '../runtime/rest/rest-runtime';
 
 import { InMemoryMockRepository } from './in-memory-mock-repository';
@@ -24,9 +25,11 @@ export function buildTestApp(deps?: Partial<AppDependencies>) {
   const mocksService = deps?.mocksService ?? new MocksService(mockRepository, stateStore);
   const generationService = deps?.generationService ?? new GenerationService(new FakeProvider());
   const restRuntime = deps?.restRuntime ?? new RestRuntimeEngine(mockRepository, stateStore);
+  const graphqlRuntime =
+    deps?.graphqlRuntime ?? new GraphqlRuntimeEngine(mockRepository, stateStore);
 
   return buildApp({
     jwtSecret: TEST_JWT_SECRET,
-    deps: { authService, mocksService, generationService, restRuntime },
+    deps: { authService, mocksService, generationService, restRuntime, graphqlRuntime },
   });
 }

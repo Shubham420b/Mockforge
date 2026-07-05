@@ -18,6 +18,7 @@ import {
   ProtocolBadge,
 } from '../components/ui';
 import { useDeleteMock, useMock, useResetMockState, useUpdateMock } from '../hooks/useMocks';
+import { liveGraphqlUrl, liveMockUrl } from '../lib/api';
 
 function behaviorFromMock(mock: MockDetail): BehaviorValues {
   return {
@@ -115,11 +116,32 @@ export function MockDetailPage() {
       </div>
 
       <Card title="Live URL">
-        <LiveUrl publicId={mock.publicId} resource={mock.config.resource} />
-        <p className="mt-3 text-xs text-slate-500">
-          Full CRUD is live: GET (with ?limit, ?offset, ?sort, ?field=value), POST, and
-          GET/PUT/PATCH/DELETE with /:id. Writes persist for this mock.
-        </p>
+        <LiveUrl
+          url={
+            mock.config.protocol === 'graphql'
+              ? liveGraphqlUrl(mock.publicId)
+              : liveMockUrl(mock.publicId, mock.config.resource)
+          }
+        />
+        {mock.config.protocol === 'graphql' ? (
+          <p className="mt-3 text-xs text-slate-500">
+            POST queries and mutations to this endpoint, or{' '}
+            <a
+              href={liveGraphqlUrl(mock.publicId)}
+              target="_blank"
+              rel="noreferrer"
+              className="text-indigo-400 hover:text-indigo-300"
+            >
+              open GraphiQL
+            </a>{' '}
+            to explore the schema interactively. Mutations persist for this mock.
+          </p>
+        ) : (
+          <p className="mt-3 text-xs text-slate-500">
+            Full CRUD is live: GET (with ?limit, ?offset, ?sort, ?field=value), POST, and
+            GET/PUT/PATCH/DELETE with /:id. Writes persist for this mock.
+          </p>
+        )}
       </Card>
 
       <Card title="Behaviour">

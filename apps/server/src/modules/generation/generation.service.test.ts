@@ -46,10 +46,21 @@ describe('GenerationService', () => {
     expect(result.config.protocol).toBe('rest');
   });
 
-  it('rejects non-REST protocols before calling the provider', () => {
+  it('generates GraphQL mocks with a type name', async () => {
     const service = new GenerationService(new FakeProvider());
 
-    expect(() => service.describeMock({ ...input, protocol: 'graphql' })).toThrow(
+    const result = await service.describeMock({ ...input, protocol: 'graphql' });
+
+    expect(result.config.protocol).toBe('graphql');
+    if (result.config.protocol === 'graphql') {
+      expect(result.config.typeName.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('rejects websocket generation before calling the provider', () => {
+    const service = new GenerationService(new FakeProvider());
+
+    expect(() => service.describeMock({ ...input, protocol: 'websocket' })).toThrow(
       UnsupportedProtocolError,
     );
   });

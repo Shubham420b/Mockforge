@@ -14,6 +14,8 @@ import type { GenerationService } from './modules/generation/generation.service'
 import { MockNotFoundError } from './modules/mocks/mocks.errors';
 import { mocksRoutes } from './modules/mocks/mocks.routes';
 import type { MocksService } from './modules/mocks/mocks.service';
+import type { GraphqlRuntimeEngine } from './runtime/graphql/graphql-runtime';
+import { graphqlRuntimeRoutes } from './runtime/graphql/graphql.routes';
 import type { RestRuntimeEngine } from './runtime/rest/rest-runtime';
 import { restRuntimeRoutes } from './runtime/rest/rest.routes';
 import {
@@ -21,13 +23,14 @@ import {
   MockEndpointNotFoundError,
   RecordConflictError,
   RecordNotFoundError,
-} from './runtime/rest/runtime.errors';
+} from './runtime/runtime.errors';
 
 export interface AppDependencies {
   authService: AuthService;
   mocksService: MocksService;
   generationService: GenerationService;
   restRuntime: RestRuntimeEngine;
+  graphqlRuntime: GraphqlRuntimeEngine;
 }
 
 export interface BuildAppOptions {
@@ -104,6 +107,12 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(generationRoutes, {
     prefix: API_PREFIX,
     generationService: options.deps.generationService,
+  });
+  // Registered before the generic /:publicId/:resource REST routes: Fastify
+  // prefers the static "graphql" segment, reserving it as a path name.
+  await app.register(graphqlRuntimeRoutes, {
+    prefix: RUNTIME_PREFIX,
+    engine: options.deps.graphqlRuntime,
   });
   await app.register(restRuntimeRoutes, {
     prefix: RUNTIME_PREFIX,

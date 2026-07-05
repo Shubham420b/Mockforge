@@ -11,6 +11,7 @@ import { PrismaUserRepository } from './modules/auth/user.repository';
 import { GenerationService } from './modules/generation/generation.service';
 import { PrismaMockRepository } from './modules/mocks/mock.repository';
 import { MocksService } from './modules/mocks/mocks.service';
+import { GraphqlRuntimeEngine } from './runtime/graphql/graphql-runtime';
 import { RestRuntimeEngine } from './runtime/rest/rest-runtime';
 import { RedisMockStateStore } from './runtime/state/mock-state-store';
 
@@ -28,10 +29,11 @@ const generationService = new GenerationService(
   createLlmProvider({ kind: env.LLM_PROVIDER, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL }),
 );
 const restRuntime = new RestRuntimeEngine(mockRepository, stateStore);
+const graphqlRuntime = new GraphqlRuntimeEngine(mockRepository, stateStore);
 
 const app = await buildApp({
   jwtSecret: env.JWT_SECRET,
-  deps: { authService, mocksService, generationService, restRuntime },
+  deps: { authService, mocksService, generationService, restRuntime, graphqlRuntime },
   logger: buildLoggerOptions(env.NODE_ENV),
 });
 

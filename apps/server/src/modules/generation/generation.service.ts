@@ -18,7 +18,7 @@ export class GenerationService {
   ) {}
 
   describeMock(input: DescribeMockInput): Promise<GeneratedMock> {
-    if (input.protocol !== 'rest') {
+    if (input.protocol === 'websocket') {
       throw new UnsupportedProtocolError(input.protocol);
     }
     return this.withRetry(() => this.provider.generateFromDescription(input));

@@ -1,4 +1,4 @@
-import type { MockField, RestMockConfig } from '@mockforge/shared';
+import type { MockConfig, MockField } from '@mockforge/shared';
 
 import { Card } from './ui';
 
@@ -32,10 +32,14 @@ function FieldRow({ field, depth }: { field: MockField; depth: number }) {
   );
 }
 
-export function ConfigPreview({ config }: { config: RestMockConfig }) {
+export function ConfigPreview({ config }: { config: MockConfig }) {
+  const title =
+    config.protocol === 'graphql'
+      ? `Schema — type ${config.typeName}`
+      : `Schema — /${config.resource}`;
   return (
     <div className="space-y-4">
-      <Card title={`Schema — /${config.resource}`}>
+      <Card title={title}>
         <table className="w-full text-left">
           <thead>
             <tr className="text-xs uppercase tracking-wide text-slate-500">
