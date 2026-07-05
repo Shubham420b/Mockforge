@@ -1,0 +1,51 @@
+/** Origin serving /mock/* — what users paste into their own apps. */
+export const SERVER_ORIGIN = import.meta.env.VITE_SERVER_ORIGIN ?? 'http://localhost:3001';
+
+export function liveMockUrl(publicId: string, resource: string): string {
+  return `${SERVER_ORIGIN}/mock/${publicId}/${resource}`;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface ErrorBody {
+  error?: string;
+  message?: string;
+  issues?: { path: string; message: string }[];
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: { method?: string; body?: unknown; token?: string | null } = {},
+): Promise<T> {
+  const response = await fetch(path, {
+    method: options.method ?? 'GET',
+    headers: {
+      ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+    },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as ErrorBody;
+    const detail = body.issues?.map((issue) => `${issue.path}: ${issue.message}`).join('; ');
+    throw new ApiError(
+      response.status,
+      body.error ?? 'UnknownError',
+      detail ?? body.message ?? `Request failed with status ${response.status}`,
+    );
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}

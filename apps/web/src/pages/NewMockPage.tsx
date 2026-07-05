@@ -1,0 +1,183 @@
+import type { GeneratedMock } from '@mockforge/shared';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { BehaviorFields } from '../components/BehaviorFields';
+import type { BehaviorValues } from '../components/BehaviorFields';
+import { ConfigPreview } from '../components/ConfigPreview';
+import {
+  buttonPrimaryClass,
+  buttonSecondaryClass,
+  Card,
+  ErrorText,
+  FieldLabel,
+  inputClass,
+} from '../components/ui';
+import { useDescribeMock, useInferFromExample } from '../hooks/useGeneration';
+import { useCreateMock } from '../hooks/useMocks';
+
+type CreationMode = 'describe' | 'example';
+
+const EXAMPLE_PLACEHOLDER = `{
+  "id": 42,
+  "status": "shipped",
+  "customer": { "name": "Alice Smith" }
+}`;
+
+export function NewMockPage() {
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<CreationMode>('describe');
+  const [description, setDescription] = useState('');
+  const [exampleJson, setExampleJson] = useState('');
+  const [draft, setDraft] = useState<GeneratedMock | null>(null);
+  const [name, setName] = useState('');
+  const [behavior, setBehavior] = useState<BehaviorValues>({
+    latencyMs: 0,
+    errorRatePercent: 0,
+    recordCount: '',
+  });
+
+  const describe = useDescribeMock();
+  const infer = useInferFromExample();
+  const createMock = useCreateMock();
+  const generation = mode === 'describe' ? describe : infer;
+
+  const generate = async () => {
+    const generated =
+      mode === 'describe'
+        ? await describe.mutateAsync({ protocol: 'rest', description })
+        : await infer.mutateAsync({
+            exampleJson,
+            description: description.trim() === '' ? undefined : description,
+          });
+    setDraft(generated);
+    setName(generated.name);
+    setBehavior({
+      latencyMs:
+        typeof generated.config.behavior.latencyMs === 'number'
+          ? generated.config.behavior.latencyMs
+          : 0,
+      errorRatePercent: Math.round(generated.config.behavior.errorRate * 100),
+      recordCount: generated.config.recordCount ?? '',
+    });
+  };
+
+  const save = async () => {
+    if (!draft) return;
+    const mock = await createMock.mutateAsync({
+      name,
+      config: {
+        ...draft.config,
+        recordCount: behavior.recordCount === '' ? undefined : behavior.recordCount,
+        behavior: {
+          latencyMs: behavior.latencyMs,
+          errorRate: behavior.errorRatePercent / 100,
+        },
+      },
+    });
+    void navigate(`/mocks/${mock.id}`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-xl font-bold">New mock</h1>
+
+      <Card>
+        <div className="mb-4 flex gap-2">
+          {(['describe', 'example'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setMode(option)}
+              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
+                mode === option ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {option === 'describe' ? 'Describe in English' : 'Paste example response'}
+            </button>
+          ))}
+        </div>
+
+        {mode === 'example' ? (
+          <div className="mb-4">
+            <FieldLabel>Example JSON response</FieldLabel>
+            <textarea
+              rows={7}
+              className={`${inputClass} font-mono`}
+              placeholder={EXAMPLE_PLACEHOLDER}
+              value={exampleJson}
+              onChange={(event) => setExampleJson(event.target.value)}
+            />
+          </div>
+        ) : null}
+
+        <div className="mb-4">
+          <FieldLabel>
+            {mode === 'describe' ? 'What should this endpoint return?' : 'Context (optional)'}
+          </FieldLabel>
+          <textarea
+            rows={mode === 'describe' ? 4 : 2}
+            className={inputClass}
+            placeholder={
+              mode === 'describe'
+                ? 'e.g. a paginated list of 50 e-commerce orders, each with a customer, line items, and a status'
+                : 'e.g. this is a single order from our billing API'
+            }
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+          />
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void generate().catch(() => undefined)}
+          disabled={
+            generation.isPending ||
+            (mode === 'describe' ? !description.trim() : !exampleJson.trim())
+          }
+          className={buttonPrimaryClass}
+        >
+          {generation.isPending ? 'Generating…' : draft ? 'Regenerate' : 'Generate with AI'}
+        </button>
+        <ErrorText>{generation.error?.message}</ErrorText>
+      </Card>
+
+      {draft && draft.config.protocol === 'rest' ? (
+        <>
+          <ConfigPreview config={draft.config} />
+
+          <Card title="Behaviour">
+            <BehaviorFields values={behavior} onChange={setBehavior} />
+          </Card>
+
+          <Card title="Save">
+            <FieldLabel>Mock name</FieldLabel>
+            <div className="flex gap-3">
+              <input
+                className={inputClass}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => void save().catch(() => undefined)}
+                disabled={createMock.isPending || !name.trim()}
+                className={`${buttonPrimaryClass} shrink-0`}
+              >
+                {createMock.isPending ? 'Saving…' : 'Save & get live URL'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDraft(null)}
+                className={`${buttonSecondaryClass} shrink-0`}
+              >
+                Discard
+              </button>
+            </div>
+            <ErrorText>{createMock.error?.message}</ErrorText>
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}

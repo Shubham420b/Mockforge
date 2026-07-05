@@ -9,6 +9,7 @@ export default defineConfig({
       // Dev-only: forwards API calls to the Fastify server so the dashboard
       // needs no hardcoded backend URL.
       '/health': 'http://localhost:3001',
+      '/api': 'http://localhost:3001',
     },
   },
 });
