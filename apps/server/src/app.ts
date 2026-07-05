@@ -14,11 +14,20 @@ import type { GenerationService } from './modules/generation/generation.service'
 import { MockNotFoundError } from './modules/mocks/mocks.errors';
 import { mocksRoutes } from './modules/mocks/mocks.routes';
 import type { MocksService } from './modules/mocks/mocks.service';
+import type { RestRuntimeEngine } from './runtime/rest/rest-runtime';
+import { restRuntimeRoutes } from './runtime/rest/rest.routes';
+import {
+  InjectedFaultError,
+  MockEndpointNotFoundError,
+  RecordConflictError,
+  RecordNotFoundError,
+} from './runtime/rest/runtime.errors';
 
 export interface AppDependencies {
   authService: AuthService;
   mocksService: MocksService;
   generationService: GenerationService;
+  restRuntime: RestRuntimeEngine;
 }
 
 export interface BuildAppOptions {
@@ -28,6 +37,7 @@ export interface BuildAppOptions {
 }
 
 const API_PREFIX = '/api';
+const RUNTIME_PREFIX = '/mock';
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
@@ -53,8 +63,17 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     if (error instanceof InvalidCredentialsError) {
       return reply.code(401).send({ error: 'InvalidCredentials', message: error.message });
     }
-    if (error instanceof MockNotFoundError) {
+    if (error instanceof MockNotFoundError || error instanceof MockEndpointNotFoundError) {
       return reply.code(404).send({ error: 'MockNotFound', message: error.message });
+    }
+    if (error instanceof RecordNotFoundError) {
+      return reply.code(404).send({ error: 'RecordNotFound', message: error.message });
+    }
+    if (error instanceof RecordConflictError) {
+      return reply.code(409).send({ error: 'RecordConflict', message: error.message });
+    }
+    if (error instanceof InjectedFaultError) {
+      return reply.code(500).send({ error: 'InjectedError', message: error.message });
     }
     if (error instanceof UnsupportedProtocolError) {
       return reply.code(400).send({ error: 'UnsupportedProtocol', message: error.message });
@@ -85,6 +104,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(generationRoutes, {
     prefix: API_PREFIX,
     generationService: options.deps.generationService,
+  });
+  await app.register(restRuntimeRoutes, {
+    prefix: RUNTIME_PREFIX,
+    engine: options.deps.restRuntime,
   });
 
   return app;

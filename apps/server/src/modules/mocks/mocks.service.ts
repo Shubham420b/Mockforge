@@ -7,8 +7,16 @@ import { MockNotFoundError } from './mocks.errors';
 /** Length of the unguessable id used in live mock URLs (§10). */
 const PUBLIC_ID_LENGTH = 12;
 
+/** The one slice of the state store this module needs (§7 ISP). */
+export interface MockStateCleaner {
+  clear(publicId: string): Promise<void>;
+}
+
 export class MocksService {
-  constructor(private readonly mocks: MockRepository) {}
+  constructor(
+    private readonly mocks: MockRepository,
+    private readonly state: MockStateCleaner,
+  ) {}
 
   create(ownerId: string, input: CreateMockInput): Promise<MockRecord> {
     return this.mocks.create({
@@ -42,13 +50,22 @@ export class MocksService {
     if (!updated) {
       throw new MockNotFoundError();
     }
+    // A changed config makes existing runtime state stale (shape mismatch).
+    if (input.config) {
+      await this.state.clear(updated.publicId);
+    }
     return updated;
   }
 
   async remove(ownerId: string, id: string): Promise<void> {
-    const deleted = await this.mocks.deleteForOwner(id, ownerId);
-    if (!deleted) {
-      throw new MockNotFoundError();
-    }
+    const mock = await this.get(ownerId, id);
+    await this.mocks.deleteForOwner(id, ownerId);
+    await this.state.clear(mock.publicId);
+  }
+
+  /** Explicit re-seed: next runtime request rebuilds state from the config. */
+  async resetState(ownerId: string, id: string): Promise<void> {
+    const mock = await this.get(ownerId, id);
+    await this.state.clear(mock.publicId);
   }
 }

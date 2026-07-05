@@ -20,6 +20,7 @@ export type FieldType = z.infer<typeof fieldTypeSchema>;
 const MAX_FIELDS = 50;
 const MAX_SAMPLE_RECORDS = 20;
 const MAX_LATENCY_MS = 60_000;
+const MAX_RECORD_COUNT = 1000;
 
 /**
  * One field of a mocked resource. `semantic` is a hint for realistic data
@@ -70,6 +71,8 @@ export const restMockConfigSchema = z.object({
     .regex(/^[a-z][a-z0-9-]*$/, 'resource must be kebab-case (e.g. "orders")'),
   fields: z.array(mockFieldSchema).min(1).max(MAX_FIELDS),
   sampleRecords: z.array(z.record(z.string(), z.unknown())).max(MAX_SAMPLE_RECORDS).default([]),
+  /** Seed size for the served dataset; defaults to the sample count (FR-1.3 "make it 100 records"). */
+  recordCount: z.number().int().min(1).max(MAX_RECORD_COUNT).optional(),
   behavior: mockBehaviorSchema.default({ latencyMs: 0, errorRate: 0 }),
 });
 export type RestMockConfig = z.infer<typeof restMockConfigSchema>;

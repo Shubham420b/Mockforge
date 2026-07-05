@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createPrismaClient } from '../../infra/db';
+import { InMemoryMockStateStore } from '../../test/in-memory-mock-state-store';
 import { buildTestApp } from '../../test/test-app';
 import { TEST_DATABASE_URL } from '../../test/test-database';
 import { AuthService } from '../auth/auth.service';
@@ -34,7 +35,10 @@ describe('mocks routes', () => {
   beforeAll(async () => {
     app = await buildTestApp({
       authService: new AuthService(new PrismaUserRepository(prisma), new Argon2PasswordHasher()),
-      mocksService: new MocksService(new PrismaMockRepository(prisma)),
+      mocksService: new MocksService(
+        new PrismaMockRepository(prisma),
+        new InMemoryMockStateStore(),
+      ),
     });
   });
 

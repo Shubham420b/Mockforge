@@ -62,5 +62,11 @@ export const mocksRoutes: FastifyPluginAsync<MocksRoutesOptions> = (app, options
     return reply.code(204).send();
   });
 
+  app.post('/mocks/:id/reset-state', async (request, reply) => {
+    const { id } = idParamsSchema.parse(request.params);
+    await mocksService.resetState(request.user.sub, id);
+    return reply.code(204).send();
+  });
+
   return Promise.resolve();
 };

@@ -33,6 +33,8 @@ export interface MockRepository {
   create(data: CreateMockData): Promise<MockRecord>;
   listByOwner(ownerId: string): Promise<MockRecord[]>;
   findByIdForOwner(id: string, ownerId: string): Promise<MockRecord | null>;
+  /** Unscoped by owner: this is how the public runtime resolves a mock. */
+  findByPublicId(publicId: string): Promise<MockRecord | null>;
   updateForOwner(id: string, ownerId: string, data: UpdateMockData): Promise<MockRecord | null>;
   deleteForOwner(id: string, ownerId: string): Promise<boolean>;
 }
@@ -69,6 +71,11 @@ export class PrismaMockRepository implements MockRepository {
 
   async findByIdForOwner(id: string, ownerId: string): Promise<MockRecord | null> {
     const row = await this.prisma.mock.findFirst({ where: { id, ownerId } });
+    return row ? toRecord(row) : null;
+  }
+
+  async findByPublicId(publicId: string): Promise<MockRecord | null> {
+    const row = await this.prisma.mock.findUnique({ where: { publicId } });
     return row ? toRecord(row) : null;
   }
 

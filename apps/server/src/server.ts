@@ -4,25 +4,34 @@ import { buildApp } from './app';
 import { loadEnv } from './infra/config/env';
 import { createPrismaClient } from './infra/db';
 import { buildLoggerOptions } from './infra/logger';
+import { createRedisClient } from './infra/redis';
 import { AuthService } from './modules/auth/auth.service';
 import { Argon2PasswordHasher } from './modules/auth/password-hasher';
 import { PrismaUserRepository } from './modules/auth/user.repository';
 import { GenerationService } from './modules/generation/generation.service';
 import { PrismaMockRepository } from './modules/mocks/mock.repository';
 import { MocksService } from './modules/mocks/mocks.service';
+import { RestRuntimeEngine } from './runtime/rest/rest-runtime';
+import { RedisMockStateStore } from './runtime/state/mock-state-store';
 
 const env = loadEnv();
 
 const prisma = createPrismaClient(env.DATABASE_URL);
+const redis = createRedisClient(env.REDIS_URL);
+
+const mockRepository = new PrismaMockRepository(prisma);
+const stateStore = new RedisMockStateStore(redis);
+
 const authService = new AuthService(new PrismaUserRepository(prisma), new Argon2PasswordHasher());
-const mocksService = new MocksService(new PrismaMockRepository(prisma));
+const mocksService = new MocksService(mockRepository, stateStore);
 const generationService = new GenerationService(
   createLlmProvider({ kind: env.LLM_PROVIDER, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL }),
 );
+const restRuntime = new RestRuntimeEngine(mockRepository, stateStore);
 
 const app = await buildApp({
   jwtSecret: env.JWT_SECRET,
-  deps: { authService, mocksService, generationService },
+  deps: { authService, mocksService, generationService, restRuntime },
   logger: buildLoggerOptions(env.NODE_ENV),
 });
 

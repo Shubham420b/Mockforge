@@ -32,6 +32,10 @@ export class InMemoryMockRepository implements MockRepository {
     );
   }
 
+  findByPublicId(publicId: string): Promise<MockRecord | null> {
+    return Promise.resolve(this.mocks.find((mock) => mock.publicId === publicId) ?? null);
+  }
+
   findByIdForOwnerIndex(id: string, ownerId: string): number {
     return this.mocks.findIndex((mock) => mock.id === id && mock.ownerId === ownerId);
   }
