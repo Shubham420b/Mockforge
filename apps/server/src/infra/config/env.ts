@@ -1,14 +1,25 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().positive().default(3001),
-  DATABASE_URL: z.url(),
-  REDIS_URL: z.url(),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
-  LLM_PROVIDER: z.enum(['fake', 'gemini', 'groq']).default('fake'),
-  LLM_API_KEY: z.string().optional(),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3001),
+    DATABASE_URL: z.url(),
+    REDIS_URL: z.url(),
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
+    LLM_PROVIDER: z.enum(['fake', 'gemini', 'groq']).default('fake'),
+    LLM_API_KEY: z.string().optional(),
+    LLM_MODEL: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.LLM_PROVIDER !== 'fake' && !env.LLM_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['LLM_API_KEY'],
+        message: `required when LLM_PROVIDER is "${env.LLM_PROVIDER}"`,
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

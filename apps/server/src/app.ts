@@ -1,4 +1,5 @@
 import cors from '@fastify/cors';
+import { GenerationValidationError, LlmRequestError } from '@mockforge/llm';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 import { ZodError } from 'zod';
@@ -7,9 +8,17 @@ import { EmailAlreadyRegisteredError, InvalidCredentialsError } from './modules/
 import { authRoutes } from './modules/auth/auth.routes';
 import type { AuthService } from './modules/auth/auth.service';
 import { jwtPlugin } from './modules/auth/jwt.plugin';
+import { UnsupportedProtocolError } from './modules/generation/generation.errors';
+import { generationRoutes } from './modules/generation/generation.routes';
+import type { GenerationService } from './modules/generation/generation.service';
+import { MockNotFoundError } from './modules/mocks/mocks.errors';
+import { mocksRoutes } from './modules/mocks/mocks.routes';
+import type { MocksService } from './modules/mocks/mocks.service';
 
 export interface AppDependencies {
   authService: AuthService;
+  mocksService: MocksService;
+  generationService: GenerationService;
 }
 
 export interface BuildAppOptions {
@@ -44,6 +53,19 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     if (error instanceof InvalidCredentialsError) {
       return reply.code(401).send({ error: 'InvalidCredentials', message: error.message });
     }
+    if (error instanceof MockNotFoundError) {
+      return reply.code(404).send({ error: 'MockNotFound', message: error.message });
+    }
+    if (error instanceof UnsupportedProtocolError) {
+      return reply.code(400).send({ error: 'UnsupportedProtocol', message: error.message });
+    }
+    if (error instanceof GenerationValidationError || error instanceof LlmRequestError) {
+      request.log.error(error, 'AI generation failed');
+      return reply.code(502).send({
+        error: 'GenerationFailed',
+        message: 'AI generation failed — please try again',
+      });
+    }
     if (
       error instanceof Error &&
       'statusCode' in error &&
@@ -59,6 +81,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   app.get('/health', () => ({ status: 'ok' }));
 
   await app.register(authRoutes, { prefix: API_PREFIX, authService: options.deps.authService });
+  await app.register(mocksRoutes, { prefix: API_PREFIX, mocksService: options.deps.mocksService });
+  await app.register(generationRoutes, {
+    prefix: API_PREFIX,
+    generationService: options.deps.generationService,
+  });
 
   return app;
 }

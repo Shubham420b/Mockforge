@@ -28,4 +28,11 @@ describe('loadEnv', () => {
   it('rejects a too-short JWT_SECRET', () => {
     expect(() => loadEnv({ ...validEnv, JWT_SECRET: 'short' })).toThrow(/JWT_SECRET/);
   });
+
+  it('requires LLM_API_KEY when the provider is not fake', () => {
+    expect(() => loadEnv({ ...validEnv, LLM_PROVIDER: 'gemini' })).toThrow(/LLM_API_KEY/);
+    expect(() =>
+      loadEnv({ ...validEnv, LLM_PROVIDER: 'gemini', LLM_API_KEY: 'some-key' }),
+    ).not.toThrow();
+  });
 });

@@ -1,3 +1,4 @@
+import { generatedMockSchema } from '@mockforge/shared';
 import { describe, expect, it } from 'vitest';
 
 import { FakeProvider } from './fake-provider';
@@ -11,8 +12,9 @@ describe('FakeProvider', () => {
       description: 'a paginated list of e-commerce orders',
     });
 
-    expect(result.protocol).toBe('rest');
-    expect(result.name.length).toBeGreaterThan(0);
+    expect(() => generatedMockSchema.parse(result)).not.toThrow();
+    expect(result.config.protocol).toBe('rest');
+    expect(result.config.sampleRecords.length).toBeGreaterThan(0);
   });
 
   it('returns a schema-valid mock from an example response', async () => {
@@ -20,7 +22,7 @@ describe('FakeProvider', () => {
       exampleJson: '{"id": 1, "status": "shipped"}',
     });
 
-    expect(result.protocol).toBe('rest');
-    expect(result.name.length).toBeGreaterThan(0);
+    expect(() => generatedMockSchema.parse(result)).not.toThrow();
+    expect(result.config.fields.length).toBeGreaterThan(0);
   });
 });

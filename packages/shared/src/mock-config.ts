@@ -3,14 +3,88 @@ import { z } from 'zod';
 export const mockProtocolSchema = z.enum(['rest', 'graphql', 'websocket']);
 export type MockProtocol = z.infer<typeof mockProtocolSchema>;
 
+export const fieldTypeSchema = z.enum([
+  'string',
+  'number',
+  'boolean',
+  'date',
+  'uuid',
+  'email',
+  'url',
+  'enum',
+  'object',
+  'array',
+]);
+export type FieldType = z.infer<typeof fieldTypeSchema>;
+
+const MAX_FIELDS = 50;
+const MAX_SAMPLE_RECORDS = 20;
+const MAX_LATENCY_MS = 60_000;
+
+/**
+ * One field of a mocked resource. `semantic` is a hint for realistic data
+ * generation (e.g. "personName", "price", "city"); `fields` describes nested
+ * objects and `item` the element shape of arrays.
+ */
+export const mockFieldSchema = z.object({
+  name: z.string().min(1).max(64),
+  type: fieldTypeSchema,
+  semantic: z.string().max(64).optional(),
+  enumValues: z.array(z.string()).min(1).max(50).optional(),
+  min: z.number().optional(),
+  max: z.number().optional(),
+  get fields() {
+    return z.array(mockFieldSchema).max(MAX_FIELDS).optional();
+  },
+  get item() {
+    return mockFieldSchema.optional();
+  },
+});
+export type MockField = z.infer<typeof mockFieldSchema>;
+
+export const latencySchema = z.union([
+  z.number().int().nonnegative().max(MAX_LATENCY_MS),
+  z
+    .object({
+      minMs: z.number().int().nonnegative().max(MAX_LATENCY_MS),
+      maxMs: z.number().int().nonnegative().max(MAX_LATENCY_MS),
+    })
+    .refine((range) => range.minMs <= range.maxMs, {
+      message: 'minMs must not exceed maxMs',
+    }),
+]);
+export type Latency = z.infer<typeof latencySchema>;
+
+export const mockBehaviorSchema = z.object({
+  latencyMs: latencySchema.default(0),
+  errorRate: z.number().min(0).max(1).default(0),
+});
+export type MockBehavior = z.infer<typeof mockBehaviorSchema>;
+
+export const restMockConfigSchema = z.object({
+  protocol: z.literal('rest'),
+  resource: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-z][a-z0-9-]*$/, 'resource must be kebab-case (e.g. "orders")'),
+  fields: z.array(mockFieldSchema).min(1).max(MAX_FIELDS),
+  sampleRecords: z.array(z.record(z.string(), z.unknown())).max(MAX_SAMPLE_RECORDS).default([]),
+  behavior: mockBehaviorSchema.default({ latencyMs: 0, errorRate: 0 }),
+});
+export type RestMockConfig = z.infer<typeof restMockConfigSchema>;
+
+/** GraphQL and WebSocket variants join this union in their own slices. */
+export const mockConfigSchema = z.discriminatedUnion('protocol', [restMockConfigSchema]);
+export type MockConfig = z.infer<typeof mockConfigSchema>;
+
 /**
  * A mock as produced by AI generation, before user refinement and persistence.
- * Deliberately minimal: fields are added with the feature that consumes them,
- * and every LLM provider must validate its output against this schema.
+ * Every LLM provider must validate its output against this schema.
  */
 export const generatedMockSchema = z.object({
-  name: z.string().min(1),
-  protocol: mockProtocolSchema,
-  description: z.string().optional(),
+  name: z.string().min(1).max(100),
+  description: z.string().max(2000).optional(),
+  config: mockConfigSchema,
 });
 export type GeneratedMock = z.infer<typeof generatedMockSchema>;

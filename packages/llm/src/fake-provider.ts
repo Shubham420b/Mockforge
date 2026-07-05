@@ -10,22 +10,44 @@ import type { LlmProvider } from './provider';
  */
 export class FakeProvider implements LlmProvider {
   generateFromDescription(input: DescribeMockInput): Promise<GeneratedMock> {
-    return Promise.resolve(
-      generatedMockSchema.parse({
-        name: input.description.slice(0, 40),
-        protocol: input.protocol,
-        description: input.description,
-      }),
-    );
+    return Promise.resolve(this.cannedMock(input.description));
   }
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
-    return Promise.resolve(
-      generatedMockSchema.parse({
-        name: input.description ?? 'inferred-mock',
+    return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example'));
+  }
+
+  private cannedMock(description: string): GeneratedMock {
+    return generatedMockSchema.parse({
+      name: description.slice(0, 100),
+      description,
+      config: {
         protocol: 'rest',
-        description: input.description,
-      }),
-    );
+        resource: 'items',
+        fields: [
+          { name: 'id', type: 'uuid' },
+          { name: 'name', type: 'string', semantic: 'productName' },
+          { name: 'createdAt', type: 'date' },
+        ],
+        sampleRecords: [
+          {
+            id: '3f8a2c1e-0000-4000-8000-000000000001',
+            name: 'Sample one',
+            createdAt: '2026-07-01T10:00:00Z',
+          },
+          {
+            id: '3f8a2c1e-0000-4000-8000-000000000002',
+            name: 'Sample two',
+            createdAt: '2026-07-02T11:30:00Z',
+          },
+          {
+            id: '3f8a2c1e-0000-4000-8000-000000000003',
+            name: 'Sample three',
+            createdAt: '2026-07-03T09:15:00Z',
+          },
+        ],
+        behavior: { latencyMs: 0, errorRate: 0 },
+      },
+    });
   }
 }
