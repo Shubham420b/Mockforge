@@ -1,0 +1,11 @@
+// Models land with the data-model slice (users, mocks). Until then this file
+// only pins the datasource and client generator.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
