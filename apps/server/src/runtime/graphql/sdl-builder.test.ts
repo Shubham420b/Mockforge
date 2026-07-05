@@ -32,20 +32,34 @@ describe('buildSdl', () => {
   });
 
   it('maps field types to GraphQL types', () => {
-    expect(sdl).toContain('id: ID!');
-    expect(sdl).toContain('price: Float!');
-    expect(sdl).toContain('status: OrderStatus!');
+    expect(sdl).toContain('id: ID');
+    expect(sdl).toContain('price: Float');
+    expect(sdl).toContain('status: OrderStatus');
     expect(sdl).toContain('enum OrderStatus {\n  pending\n  shipped\n}');
   });
 
   it('degrades enums with invalid GraphQL names to String', () => {
-    expect(sdl).toContain('weirdStatus: String!');
+    expect(sdl).toContain('weirdStatus: String');
   });
 
   it('emits nested object and list types', () => {
-    expect(sdl).toContain('customer: OrderCustomer!');
+    expect(sdl).toContain('customer: OrderCustomer');
     expect(sdl).toContain('type OrderCustomer {');
-    expect(sdl).toContain('tags: [String!]!');
+    expect(sdl).toContain('tags: [String!]');
+  });
+
+  it('makes all output fields nullable so incomplete records never 500', () => {
+    const start = sdl.indexOf('type Order {');
+    const orderType = sdl.slice(start, sdl.indexOf('}', start));
+    // No field is itself non-null: no field line ends with `!`. (An array's
+    // inner `[String!]` item marker is allowed — the field/list stays nullable.)
+    const fieldLines = orderType
+      .split('\n')
+      .slice(1)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    expect(fieldLines.length).toBeGreaterThan(0);
+    expect(fieldLines.every((line) => !line.endsWith('!'))).toBe(true);
   });
 
   it('exposes paginated queries and CRUD mutations from the derived names', () => {

@@ -97,9 +97,11 @@ function emitObject(
   kind: 'type' | 'input',
   parentType: string,
 ): void {
-  const required = kind === 'type' ? '!' : '';
+  // Every field is nullable — output as well as input. Mock data is loosely
+  // shaped (partial mutations, hand-edited records, samples missing a field),
+  // and a mock must return null for what's absent, never 500 the whole query.
   const lines = fields.map(
-    (field) => `  ${field.name}: ${typeReference(field, parentType, collector, kind)}${required}`,
+    (field) => `  ${field.name}: ${typeReference(field, parentType, collector, kind)}`,
   );
   collector.definitions.push(`${kind} ${name} {\n${lines.join('\n')}\n}`);
 }
@@ -107,8 +109,7 @@ function emitObject(
 /**
  * Derive the full executable SDL from the shared config (FR-3.1): the object
  * type, nested types/enums, paginated queries, and stateful CRUD mutations.
- * Output fields are non-null (the generator always fills them); input fields
- * are optional so partial updates work.
+ * All fields are nullable so the runtime tolerates incomplete records.
  */
 export function buildSdl(config: GraphqlMockConfig): string {
   const collector: SdlCollector = { definitions: [], emitted: new Set() };

@@ -148,6 +148,28 @@ describe('GraphQL runtime', () => {
     expect(list.json<{ data: { orders: unknown[] } }>().data.orders).toHaveLength(5);
   });
 
+  it('returns null (not an error) for fields a partial record omits', async () => {
+    const mock = await createMock();
+
+    // Create with only some fields — mirrors a partial mutation / hand-edited record.
+    const created = await gql(
+      mock.publicId,
+      'mutation { createOrder(input: { status: pending }) { id } }',
+    );
+    const id = created.json<{ data: { createOrder: { id: string } } }>().data.createOrder.id;
+
+    const fetched = await gql(
+      mock.publicId,
+      `{ order(id: "${id}") { id status customer { name } } }`,
+    );
+
+    expect(fetched.json<{ errors?: unknown[] }>().errors).toBeUndefined();
+    const order = fetched.json<{ data: { order: { status: string; customer: unknown } } }>().data
+      .order;
+    expect(order.status).toBe('pending');
+    expect(order.customer).toBeNull();
+  });
+
   it('serves GraphiQL on GET (FR-3.2)', async () => {
     const mock = await createMock();
 
