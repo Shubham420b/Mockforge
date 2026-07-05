@@ -35,6 +35,17 @@ const app = await buildApp({
   logger: buildLoggerOptions(env.NODE_ENV),
 });
 
+async function shutdown(signal: NodeJS.Signals): Promise<void> {
+  app.log.info(`${signal} received — shutting down`);
+  await app.close();
+  await prisma.$disconnect();
+  redis.disconnect();
+  process.exit(0);
+}
+
+process.on('SIGINT', (signal) => void shutdown(signal));
+process.on('SIGTERM', (signal) => void shutdown(signal));
+
 try {
   await app.listen({ port: env.PORT, host: '127.0.0.1' });
 } catch (error) {
