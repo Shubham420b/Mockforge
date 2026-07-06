@@ -1,4 +1,9 @@
-import type { DescribeMockInput, ExampleResponseInput, GeneratedMock } from '@mockforge/shared';
+import type {
+  DescribeMockInput,
+  ExampleResponseInput,
+  GeneratedMock,
+  RequestResponsePairInput,
+} from '@mockforge/shared';
 import { useMutation } from '@tanstack/react-query';
 
 import { apiFetch } from '../lib/api';
@@ -17,5 +22,13 @@ export function useInferFromExample() {
   return useMutation({
     mutationFn: (input: ExampleResponseInput) =>
       apiFetch<GeneratedMock>('/api/generation/infer', { method: 'POST', body: input, token }),
+  });
+}
+
+export function useInferFromPair() {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: (input: RequestResponsePairInput) =>
+      apiFetch<GeneratedMock>('/api/generation/from-pair', { method: 'POST', body: input, token }),
   });
 }

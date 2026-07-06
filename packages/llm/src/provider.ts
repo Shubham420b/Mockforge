@@ -1,4 +1,9 @@
-import type { DescribeMockInput, ExampleResponseInput, GeneratedMock } from '@mockforge/shared';
+import type {
+  DescribeMockInput,
+  ExampleResponseInput,
+  GeneratedMock,
+  RequestResponsePairInput,
+} from '@mockforge/shared';
 
 /**
  * The only surface the rest of the app may depend on for LLM access.
@@ -9,4 +14,6 @@ import type { DescribeMockInput, ExampleResponseInput, GeneratedMock } from '@mo
 export interface LlmProvider {
   generateFromDescription(input: DescribeMockInput): Promise<GeneratedMock>;
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock>;
+  /** FR-1.7: infer the resource schema from one request→response pair. */
+  inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock>;
 }

@@ -1,4 +1,9 @@
-import type { DescribeMockInput, ExampleResponseInput, MockProtocol } from '@mockforge/shared';
+import type {
+  DescribeMockInput,
+  ExampleResponseInput,
+  MockProtocol,
+  RequestResponsePairInput,
+} from '@mockforge/shared';
 
 function outputContract(protocol: Exclude<MockProtocol, 'websocket'>): string {
   const graphqlExtras =
@@ -32,6 +37,7 @@ function outputContract(protocol: Exclude<MockProtocol, 'websocket'>): string {
 
 Rules:
 - Field names are camelCase. Dates are ISO 8601 strings.
+- An array field's "item" is a complete field object: it MUST include its own "name" (the singular of the array field, e.g. "review" for "reviews") and "type", plus "fields" when its type is "object".
 - Every record in sampleRecords must contain every field, with realistic values (real-looking names, plausible prices, consistent relationships).
 - Include an "id" field of type "uuid" unless the description says otherwise.`;
 }
@@ -62,5 +68,21 @@ Example response:
 ${input.exampleJson}
 """
 ${context}
+${outputContract('rest')}`;
+}
+
+export function buildPairPrompt(input: RequestResponsePairInput): string {
+  const requestBody = input.requestJson ? `Request body:\n"""\n${input.requestJson}\n"""\n` : '';
+  const context = input.description ? `Additional context: "${input.description}"\n` : '';
+  return `You reverse-engineer mock REST APIs. Given one recorded request/response pair, infer the underlying resource: its kebab-case plural name (usually from the path), its record schema, and realistic sample records.
+
+Recorded request: ${input.method} ${input.path} (response status ${input.responseStatus})
+${requestBody}Response body:
+"""
+${input.responseJson}
+"""
+${context}
+If the response body is a single record, use its shape as the record schema. If it is a list, use the element shape. If it is an error payload (e.g. a 4xx message), infer the record schema from the path and context instead.
+
 ${outputContract('rest')}`;
 }

@@ -1,5 +1,10 @@
 import { generatedMockSchema } from '@mockforge/shared';
-import type { DescribeMockInput, ExampleResponseInput, GeneratedMock } from '@mockforge/shared';
+import type {
+  DescribeMockInput,
+  ExampleResponseInput,
+  GeneratedMock,
+  RequestResponsePairInput,
+} from '@mockforge/shared';
 
 import type { LlmProvider } from './provider';
 
@@ -15,6 +20,12 @@ export class FakeProvider implements LlmProvider {
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
     return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example', false));
+  }
+
+  inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock> {
+    return Promise.resolve(
+      this.cannedMock(input.description ?? `${input.method} ${input.path}`, false),
+    );
   }
 
   private cannedMock(description: string, isGraphql: boolean): GeneratedMock {

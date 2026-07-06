@@ -1,4 +1,4 @@
-import type { GeneratedMock, MockProtocol } from '@mockforge/shared';
+import type { GeneratedMock, HttpMethod, MockProtocol } from '@mockforge/shared';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
@@ -13,10 +13,18 @@ import {
   FieldLabel,
   inputClass,
 } from '../components/ui';
-import { useDescribeMock, useInferFromExample } from '../hooks/useGeneration';
+import { useDescribeMock, useInferFromExample, useInferFromPair } from '../hooks/useGeneration';
 import { useCreateMock } from '../hooks/useMocks';
 
-type CreationMode = 'describe' | 'example';
+type CreationMode = 'describe' | 'example' | 'pair';
+
+const MODE_LABELS: Record<CreationMode, string> = {
+  describe: 'Describe in English',
+  example: 'Paste example response',
+  pair: 'Request/response pair',
+};
+
+const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
 const EXAMPLE_PLACEHOLDER = `{
   "id": 42,
@@ -30,6 +38,11 @@ export function NewMockPage() {
   const [protocol, setProtocol] = useState<Exclude<MockProtocol, 'websocket'>>('rest');
   const [description, setDescription] = useState('');
   const [exampleJson, setExampleJson] = useState('');
+  const [pairMethod, setPairMethod] = useState<HttpMethod>('GET');
+  const [pairPath, setPairPath] = useState('');
+  const [pairStatus, setPairStatus] = useState(200);
+  const [pairRequestJson, setPairRequestJson] = useState('');
+  const [pairResponseJson, setPairResponseJson] = useState('');
   const [draft, setDraft] = useState<GeneratedMock | null>(null);
   const [name, setName] = useState('');
   const [behavior, setBehavior] = useState<BehaviorValues>({
@@ -40,17 +53,26 @@ export function NewMockPage() {
 
   const describe = useDescribeMock();
   const infer = useInferFromExample();
+  const inferPair = useInferFromPair();
   const createMock = useCreateMock();
-  const generation = mode === 'describe' ? describe : infer;
+  const generation = mode === 'describe' ? describe : mode === 'example' ? infer : inferPair;
+
+  const optionalDescription = description.trim() === '' ? undefined : description;
 
   const generate = async () => {
     const generated =
       mode === 'describe'
         ? await describe.mutateAsync({ protocol, description })
-        : await infer.mutateAsync({
-            exampleJson,
-            description: description.trim() === '' ? undefined : description,
-          });
+        : mode === 'example'
+          ? await infer.mutateAsync({ exampleJson, description: optionalDescription })
+          : await inferPair.mutateAsync({
+              method: pairMethod,
+              path: pairPath,
+              requestJson: pairRequestJson.trim() === '' ? undefined : pairRequestJson,
+              responseStatus: pairStatus,
+              responseJson: pairResponseJson,
+              description: optionalDescription,
+            });
     setDraft(generated);
     setName(generated.name);
     setBehavior({
@@ -85,7 +107,7 @@ export function NewMockPage() {
 
       <Card>
         <div className="mb-4 flex gap-2">
-          {(['describe', 'example'] as const).map((option) => (
+          {(['describe', 'example', 'pair'] as const).map((option) => (
             <button
               key={option}
               type="button"
@@ -94,7 +116,7 @@ export function NewMockPage() {
                 mode === option ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
               }`}
             >
-              {option === 'describe' ? 'Describe in English' : 'Paste example response'}
+              {MODE_LABELS[option]}
             </button>
           ))}
         </div>
@@ -134,6 +156,67 @@ export function NewMockPage() {
           </div>
         ) : null}
 
+        {mode === 'pair' ? (
+          <>
+            <div className="mb-4 flex gap-3">
+              <div>
+                <FieldLabel>Method</FieldLabel>
+                <select
+                  className={inputClass}
+                  value={pairMethod}
+                  onChange={(event) => setPairMethod(event.target.value as HttpMethod)}
+                >
+                  {HTTP_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {method}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grow">
+                <FieldLabel>Request path</FieldLabel>
+                <input
+                  className={inputClass}
+                  placeholder="/api/v1/orders/42?expand=customer"
+                  value={pairPath}
+                  onChange={(event) => setPairPath(event.target.value)}
+                />
+              </div>
+              <div className="w-28 shrink-0">
+                <FieldLabel>Status</FieldLabel>
+                <input
+                  type="number"
+                  min={100}
+                  max={599}
+                  className={inputClass}
+                  value={pairStatus}
+                  onChange={(event) => setPairStatus(Number(event.target.value))}
+                />
+              </div>
+            </div>
+            <div className="mb-4">
+              <FieldLabel>Request body (optional JSON)</FieldLabel>
+              <textarea
+                rows={3}
+                className={`${inputClass} font-mono`}
+                placeholder='{ "status": "shipped" }'
+                value={pairRequestJson}
+                onChange={(event) => setPairRequestJson(event.target.value)}
+              />
+            </div>
+            <div className="mb-4">
+              <FieldLabel>Response body (JSON)</FieldLabel>
+              <textarea
+                rows={7}
+                className={`${inputClass} font-mono`}
+                placeholder={EXAMPLE_PLACEHOLDER}
+                value={pairResponseJson}
+                onChange={(event) => setPairResponseJson(event.target.value)}
+              />
+            </div>
+          </>
+        ) : null}
+
         <div className="mb-4">
           <FieldLabel>
             {mode === 'describe' ? 'What should this endpoint return?' : 'Context (optional)'}
@@ -156,7 +239,11 @@ export function NewMockPage() {
           onClick={() => void generate().catch(() => undefined)}
           disabled={
             generation.isPending ||
-            (mode === 'describe' ? !description.trim() : !exampleJson.trim())
+            (mode === 'describe'
+              ? !description.trim()
+              : mode === 'example'
+                ? !exampleJson.trim()
+                : !pairPath.trim() || !pairResponseJson.trim())
           }
           className={buttonPrimaryClass}
         >
