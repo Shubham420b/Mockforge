@@ -21,6 +21,11 @@ const MAX_FIELDS = 50;
 const MAX_SAMPLE_RECORDS = 20;
 const MAX_LATENCY_MS = 60_000;
 const MAX_RECORD_COUNT = 1000;
+const MAX_RULES = 20;
+const MAX_PATH_LENGTH = 256;
+
+export const httpMethodSchema = z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
+export type HttpMethod = z.infer<typeof httpMethodSchema>;
 
 /**
  * One field of a mocked resource. `semantic` is a hint for realistic data
@@ -81,8 +86,35 @@ const dataMockCoreSchema = z.object({
   behavior: mockBehaviorSchema.default({ latencyMs: 0, errorRate: 0 }),
 });
 
+/**
+ * A conditional response rule (FR-2.4, FR-2.5): when a live request matches
+ * every specified condition (AND), the runtime returns `response` verbatim
+ * instead of the normal stateful CRUD behaviour. First matching rule wins;
+ * no match falls through to CRUD.
+ */
+export const responseRuleSchema = z.object({
+  match: z.object({
+    method: httpMethodSchema.optional(),
+    /** Sub-path after the publicId, e.g. "/orders/42". */
+    path: z.string().min(1).max(MAX_PATH_LENGTH).optional(),
+    /** Header names are matched case-insensitively; values exactly. */
+    headers: z.record(z.string(), z.string()).optional(),
+    query: z.record(z.string(), z.string()).optional(),
+    /** Top-level subset match against a JSON request body (deep-equal per key). */
+    bodyContains: z.record(z.string(), z.unknown()).optional(),
+  }),
+  response: z.object({
+    status: z.number().int().min(100).max(599).default(200),
+    headers: z.record(z.string(), z.string()).optional(),
+    body: z.unknown().optional(),
+  }),
+});
+export type ResponseRule = z.infer<typeof responseRuleSchema>;
+
 export const restMockConfigSchema = dataMockCoreSchema.extend({
   protocol: z.literal('rest'),
+  /** Conditional request→response rules, evaluated before stateful CRUD (FR-2.4). */
+  rules: z.array(responseRuleSchema).max(MAX_RULES).default([]),
 });
 export type RestMockConfig = z.infer<typeof restMockConfigSchema>;
 

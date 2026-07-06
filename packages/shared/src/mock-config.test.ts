@@ -57,6 +57,61 @@ describe('mockConfigSchema', () => {
   });
 });
 
+describe('conditional response rules (FR-2.4, FR-2.5)', () => {
+  it('accepts rules and defaults them to an empty array', () => {
+    const withoutRules = mockConfigSchema.parse(validConfig);
+    expect(withoutRules.protocol === 'rest' && withoutRules.rules).toEqual([]);
+
+    const parsed = mockConfigSchema.parse({
+      ...validConfig,
+      rules: [
+        {
+          match: { method: 'POST', path: '/orders', bodyContains: { status: 'invalid' } },
+          response: { status: 422, headers: { 'x-reason': 'bad-status' }, body: { error: 'no' } },
+        },
+      ],
+    });
+    if (parsed.protocol === 'rest') {
+      expect(parsed.rules[0]?.response.status).toBe(422);
+    }
+  });
+
+  it('defaults a rule response status to 200', () => {
+    const parsed = mockConfigSchema.parse({
+      ...validConfig,
+      rules: [{ match: {}, response: { body: { ok: true } } }],
+    });
+    if (parsed.protocol === 'rest') {
+      expect(parsed.rules[0]?.response.status).toBe(200);
+    }
+  });
+
+  it('rejects invalid rule methods and statuses', () => {
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        rules: [{ match: { method: 'TRACE' }, response: {} }],
+      }),
+    ).toThrow();
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        rules: [{ match: {}, response: { status: 999 } }],
+      }),
+    ).toThrow();
+  });
+
+  it('strips rules from graphql configs — they are REST-only', () => {
+    const parsed = mockConfigSchema.parse({
+      ...validConfig,
+      protocol: 'graphql',
+      typeName: 'Order',
+      rules: [{ match: {}, response: { status: 200 } }],
+    });
+    expect('rules' in parsed).toBe(false);
+  });
+});
+
 describe('graphql config variant', () => {
   it('accepts a graphql config with a PascalCase typeName', () => {
     const parsed = mockConfigSchema.parse({

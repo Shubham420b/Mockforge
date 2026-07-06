@@ -35,6 +35,7 @@ const baseConfig: RestMockConfig = {
   ],
   recordCount: 6,
   behavior: { latencyMs: 0, errorRate: 0 },
+  rules: [],
 };
 
 describe('REST runtime', () => {
@@ -185,6 +186,89 @@ describe('REST runtime', () => {
     expect(
       (await app.inject({ method: 'GET', url: `/mock/${mock.publicId}/orders` })).statusCode,
     ).toBe(404);
+  });
+
+  it('serves conditional responses with custom status and headers (FR-2.4, FR-2.5)', async () => {
+    const mock = await createMock({
+      ...baseConfig,
+      rules: [
+        {
+          match: { method: 'GET', path: '/orders', query: { status: 'failed' } },
+          response: {
+            status: 503,
+            headers: { 'x-mock-rule': 'outage' },
+            body: { error: 'upstream unavailable' },
+          },
+        },
+        {
+          match: { method: 'POST', path: '/orders', bodyContains: { amount: -1 } },
+          response: { status: 422, body: { error: 'amount must be positive' } },
+        },
+      ],
+    });
+    const base = `/mock/${mock.publicId}/orders`;
+
+    const ruled = await app.inject({ method: 'GET', url: `${base}?status=failed` });
+    expect(ruled.statusCode).toBe(503);
+    expect(ruled.headers['x-mock-rule']).toBe('outage');
+    expect(ruled.json<{ error: string }>().error).toBe('upstream unavailable');
+
+    const bodyRuled = await app.inject({ method: 'POST', url: base, payload: { amount: -1 } });
+    expect(bodyRuled.statusCode).toBe(422);
+
+    // Non-matching requests fall through to normal stateful CRUD (here: unfiltered list).
+    const fallthrough = await app.inject({ method: 'GET', url: base });
+    expect(fallthrough.statusCode).toBe(200);
+    expect(fallthrough.json<{ total: number }>().total).toBe(6);
+    const created = await app.inject({ method: 'POST', url: base, payload: { amount: 10 } });
+    expect(created.statusCode).toBe(201);
+  });
+
+  it('serves rules on paths outside the resource routes via the catch-all', async () => {
+    const mock = await createMock({
+      ...baseConfig,
+      rules: [
+        {
+          match: { method: 'POST', path: '/orders/42/refund' },
+          response: { status: 202, body: { refundId: 'r-1' } },
+        },
+      ],
+    });
+
+    const ruled = await app.inject({
+      method: 'POST',
+      url: `/mock/${mock.publicId}/orders/42/refund`,
+    });
+    expect(ruled.statusCode).toBe(202);
+    expect(ruled.json<{ refundId: string }>().refundId).toBe('r-1');
+
+    const unmatched = await app.inject({
+      method: 'GET',
+      url: `/mock/${mock.publicId}/orders/42/items`,
+    });
+    expect(unmatched.statusCode).toBe(404);
+  });
+
+  it('matches rules on headers (FR-2.4)', async () => {
+    const mock = await createMock({
+      ...baseConfig,
+      rules: [
+        {
+          match: { headers: { 'x-api-version': 'v1' } },
+          response: { status: 410, body: { error: 'v1 is retired' } },
+        },
+      ],
+    });
+
+    const ruled = await app.inject({
+      method: 'GET',
+      url: `/mock/${mock.publicId}/orders`,
+      headers: { 'X-Api-Version': 'v1' },
+    });
+    expect(ruled.statusCode).toBe(410);
+
+    const fallthrough = await app.inject({ method: 'GET', url: `/mock/${mock.publicId}/orders` });
+    expect(fallthrough.statusCode).toBe(200);
   });
 
   it('injects errors at the configured rate (FR-5.2)', async () => {

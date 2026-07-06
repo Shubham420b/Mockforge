@@ -27,6 +27,7 @@ const config: RestMockConfig = {
   ],
   sampleRecords: [],
   behavior: { latencyMs: 0, errorRate: 0 },
+  rules: [],
 };
 
 describe('generateRecords', () => {
