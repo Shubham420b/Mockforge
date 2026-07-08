@@ -8,6 +8,7 @@ import { GenerationService } from '../modules/generation/generation.service';
 import { MocksService } from '../modules/mocks/mocks.service';
 import { GraphqlRuntimeEngine } from '../runtime/graphql/graphql-runtime';
 import { RestRuntimeEngine } from '../runtime/rest/rest-runtime';
+import { WebsocketRuntimeEngine } from '../runtime/websocket/websocket-runtime';
 
 import { InMemoryMockRepository } from './in-memory-mock-repository';
 import { InMemoryMockStateStore } from './in-memory-mock-state-store';
@@ -27,9 +28,18 @@ export function buildTestApp(deps?: Partial<AppDependencies>) {
   const restRuntime = deps?.restRuntime ?? new RestRuntimeEngine(mockRepository, stateStore);
   const graphqlRuntime =
     deps?.graphqlRuntime ?? new GraphqlRuntimeEngine(mockRepository, stateStore);
+  const websocketRuntime =
+    deps?.websocketRuntime ?? new WebsocketRuntimeEngine(mockRepository, stateStore);
 
   return buildApp({
     jwtSecret: TEST_JWT_SECRET,
-    deps: { authService, mocksService, generationService, restRuntime, graphqlRuntime },
+    deps: {
+      authService,
+      mocksService,
+      generationService,
+      restRuntime,
+      graphqlRuntime,
+      websocketRuntime,
+    },
   });
 }

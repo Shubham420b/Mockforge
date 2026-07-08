@@ -3,7 +3,6 @@ import type { LlmProvider } from '@mockforge/llm';
 import type { DescribeMockInput, GeneratedMock } from '@mockforge/shared';
 import { describe, expect, it } from 'vitest';
 
-import { UnsupportedProtocolError } from './generation.errors';
 import { GenerationService } from './generation.service';
 
 const input: DescribeMockInput = { protocol: 'rest', description: 'a list of orders' };
@@ -61,12 +60,15 @@ describe('GenerationService', () => {
     }
   });
 
-  it('rejects websocket generation before calling the provider', () => {
+  it('generates websocket mocks with a stream config (FR-4.2)', async () => {
     const service = new GenerationService(new FakeProvider());
 
-    expect(() => service.describeMock({ ...input, protocol: 'websocket' })).toThrow(
-      UnsupportedProtocolError,
-    );
+    const result = await service.describeMock({ ...input, protocol: 'websocket' });
+
+    expect(result.config.protocol).toBe('websocket');
+    if (result.config.protocol === 'websocket') {
+      expect(result.config.stream.intervalMs).toBeGreaterThan(0);
+    }
   });
 
   it('retries with exponential backoff after failures', async () => {

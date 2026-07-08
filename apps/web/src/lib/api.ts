@@ -9,6 +9,10 @@ export function liveGraphqlUrl(publicId: string): string {
   return `${SERVER_ORIGIN}/mock/${publicId}/graphql`;
 }
 
+export function liveWebsocketUrl(publicId: string): string {
+  return `${SERVER_ORIGIN.replace(/^http/, 'ws')}/mock/${publicId}/ws`;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,

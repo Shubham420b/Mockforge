@@ -129,10 +129,29 @@ export const graphqlMockConfigSchema = dataMockCoreSchema.extend({
 });
 export type GraphqlMockConfig = z.infer<typeof graphqlMockConfigSchema>;
 
-/** The WebSocket variant joins this union in its own slice. */
+const MIN_STREAM_INTERVAL_MS = 100;
+const MAX_STREAM_INTERVAL_MS = 60_000;
+
+export const websocketMockConfigSchema = dataMockCoreSchema.extend({
+  protocol: z.literal('websocket'),
+  /** FR-4.2: one event (shaped by `fields`) is streamed every intervalMs. */
+  stream: z
+    .object({
+      intervalMs: z
+        .number()
+        .int()
+        .min(MIN_STREAM_INTERVAL_MS)
+        .max(MAX_STREAM_INTERVAL_MS)
+        .default(1000),
+    })
+    .default({ intervalMs: 1000 }),
+});
+export type WebsocketMockConfig = z.infer<typeof websocketMockConfigSchema>;
+
 export const mockConfigSchema = z.discriminatedUnion('protocol', [
   restMockConfigSchema,
   graphqlMockConfigSchema,
+  websocketMockConfigSchema,
 ]);
 export type MockConfig = z.infer<typeof mockConfigSchema>;
 

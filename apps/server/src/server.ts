@@ -14,6 +14,7 @@ import { MocksService } from './modules/mocks/mocks.service';
 import { GraphqlRuntimeEngine } from './runtime/graphql/graphql-runtime';
 import { RestRuntimeEngine } from './runtime/rest/rest-runtime';
 import { RedisMockStateStore } from './runtime/state/mock-state-store';
+import { WebsocketRuntimeEngine } from './runtime/websocket/websocket-runtime';
 
 const env = loadEnv();
 
@@ -30,10 +31,18 @@ const generationService = new GenerationService(
 );
 const restRuntime = new RestRuntimeEngine(mockRepository, stateStore);
 const graphqlRuntime = new GraphqlRuntimeEngine(mockRepository, stateStore);
+const websocketRuntime = new WebsocketRuntimeEngine(mockRepository, stateStore);
 
 const app = await buildApp({
   jwtSecret: env.JWT_SECRET,
-  deps: { authService, mocksService, generationService, restRuntime, graphqlRuntime },
+  deps: {
+    authService,
+    mocksService,
+    generationService,
+    restRuntime,
+    graphqlRuntime,
+    websocketRuntime,
+  },
   logger: buildLoggerOptions(env.NODE_ENV),
 });
 

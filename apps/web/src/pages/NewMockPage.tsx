@@ -35,7 +35,7 @@ const EXAMPLE_PLACEHOLDER = `{
 export function NewMockPage() {
   const navigate = useNavigate();
   const [mode, setMode] = useState<CreationMode>('describe');
-  const [protocol, setProtocol] = useState<Exclude<MockProtocol, 'websocket'>>('rest');
+  const [protocol, setProtocol] = useState<MockProtocol>('rest');
   const [description, setDescription] = useState('');
   const [exampleJson, setExampleJson] = useState('');
   const [pairMethod, setPairMethod] = useState<HttpMethod>('GET');
@@ -125,7 +125,7 @@ export function NewMockPage() {
           <div className="mb-4">
             <FieldLabel>Protocol</FieldLabel>
             <div className="flex gap-2">
-              {(['rest', 'graphql'] as const).map((option) => (
+              {(['rest', 'graphql', 'websocket'] as const).map((option) => (
                 <button
                   key={option}
                   type="button"

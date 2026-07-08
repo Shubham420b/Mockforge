@@ -13,27 +13,33 @@ import type { LlmProvider } from './provider';
  * network. Parses its own output through the shared schema so it honours
  * the same contract as real providers.
  */
+const PROTOCOL_EXTRAS = {
+  rest: { protocol: 'rest' },
+  graphql: { protocol: 'graphql', typeName: 'Item' },
+  websocket: { protocol: 'websocket', stream: { intervalMs: 250 } },
+} as const;
+
 export class FakeProvider implements LlmProvider {
   generateFromDescription(input: DescribeMockInput): Promise<GeneratedMock> {
-    return Promise.resolve(this.cannedMock(input.description, input.protocol === 'graphql'));
+    return Promise.resolve(this.cannedMock(input.description, input.protocol));
   }
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
-    return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example', false));
+    return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example', 'rest'));
   }
 
   inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock> {
     return Promise.resolve(
-      this.cannedMock(input.description ?? `${input.method} ${input.path}`, false),
+      this.cannedMock(input.description ?? `${input.method} ${input.path}`, 'rest'),
     );
   }
 
-  private cannedMock(description: string, isGraphql: boolean): GeneratedMock {
+  private cannedMock(description: string, protocol: keyof typeof PROTOCOL_EXTRAS): GeneratedMock {
     return generatedMockSchema.parse({
       name: description.slice(0, 100),
       description,
       config: {
-        ...(isGraphql ? { protocol: 'graphql', typeName: 'Item' } : { protocol: 'rest' }),
+        ...PROTOCOL_EXTRAS[protocol],
         resource: 'items',
         fields: [
           { name: 'id', type: 'uuid' },

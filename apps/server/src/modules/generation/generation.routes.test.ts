@@ -55,7 +55,7 @@ describe('generation routes', () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it('rejects a non-REST protocol with 400 for now', async () => {
+  it('generates a schema-valid websocket mock from a description (FR-4.2)', async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/api/generation/describe',
@@ -63,8 +63,9 @@ describe('generation routes', () => {
       payload: { protocol: 'websocket', description: 'stock ticks' },
     });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json<{ error: string }>().error).toBe('UnsupportedProtocol');
+    expect(response.statusCode).toBe(200);
+    const generated = generatedMockSchema.parse(response.json());
+    expect(generated.config.protocol).toBe('websocket');
   });
 
   it('infers a schema-valid mock from an example response', async () => {

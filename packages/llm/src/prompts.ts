@@ -5,10 +5,14 @@ import type {
   RequestResponsePairInput,
 } from '@mockforge/shared';
 
-function outputContract(protocol: Exclude<MockProtocol, 'websocket'>): string {
+function outputContract(protocol: MockProtocol): string {
   const graphqlExtras =
     protocol === 'graphql'
       ? `\n    "typeName": "<PascalCase singular type name for the resource, e.g. \\"Order\\">",`
+      : '';
+  const websocketExtras =
+    protocol === 'websocket'
+      ? `\n    "stream": { "intervalMs": <milliseconds between streamed events, 100 to 60000, e.g. 1000> },`
       : '';
 
   return `Respond with ONLY a JSON object (no markdown, no commentary) of this exact shape:
@@ -16,7 +20,7 @@ function outputContract(protocol: Exclude<MockProtocol, 'websocket'>): string {
   "name": "<short human-readable mock name>",
   "description": "<one-sentence summary>",
   "config": {
-    "protocol": "${protocol}",${graphqlExtras}
+    "protocol": "${protocol}",${graphqlExtras}${websocketExtras}
     "resource": "<kebab-case plural resource name, e.g. \\"orders\\">",
     "fields": [
       {
@@ -42,21 +46,23 @@ Rules:
 - Include an "id" field of type "uuid" unless the description says otherwise.`;
 }
 
-export function buildDescribePrompt(input: DescribeMockInput): string {
-  const protocol = input.protocol === 'graphql' ? 'graphql' : 'rest';
-  const intro =
-    protocol === 'graphql'
-      ? 'You design mock GraphQL APIs. A developer describes the domain they need; you produce the object type schema and sample data.'
-      : 'You design mock REST APIs. A developer describes the endpoint they need; you produce the resource schema and sample data.';
+const DESCRIBE_INTROS: Record<MockProtocol, string> = {
+  rest: 'You design mock REST APIs. A developer describes the endpoint they need; you produce the resource schema and sample data.',
+  graphql:
+    'You design mock GraphQL APIs. A developer describes the domain they need; you produce the object type schema and sample data.',
+  websocket:
+    'You design mock WebSocket streams. A developer describes the event feed they need (e.g. stock ticks, sensor readings); the fields describe ONE streamed event and sampleRecords are example events.',
+};
 
-  return `${intro}
+export function buildDescribePrompt(input: DescribeMockInput): string {
+  return `${DESCRIBE_INTROS[input.protocol]}
 
 Developer's description:
 """
 ${input.description}
 """
 
-${outputContract(protocol)}`;
+${outputContract(input.protocol)}`;
 }
 
 export function buildInferPrompt(input: ExampleResponseInput): string {

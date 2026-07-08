@@ -36,7 +36,9 @@ export function ConfigPreview({ config }: { config: MockConfig }) {
   const title =
     config.protocol === 'graphql'
       ? `Schema — type ${config.typeName}`
-      : `Schema — /${config.resource}`;
+      : config.protocol === 'websocket'
+        ? `Event schema — ${config.resource} (one event every ${config.stream.intervalMs}ms)`
+        : `Schema — /${config.resource}`;
   return (
     <div className="space-y-4">
       <Card title={title}>

@@ -1,4 +1,5 @@
 import cors from '@fastify/cors';
+import websocket from '@fastify/websocket';
 import { GenerationValidationError, LlmRequestError } from '@mockforge/llm';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
@@ -8,7 +9,6 @@ import { EmailAlreadyRegisteredError, InvalidCredentialsError } from './modules/
 import { authRoutes } from './modules/auth/auth.routes';
 import type { AuthService } from './modules/auth/auth.service';
 import { jwtPlugin } from './modules/auth/jwt.plugin';
-import { UnsupportedProtocolError } from './modules/generation/generation.errors';
 import { generationRoutes } from './modules/generation/generation.routes';
 import type { GenerationService } from './modules/generation/generation.service';
 import { MockNotFoundError } from './modules/mocks/mocks.errors';
@@ -24,6 +24,8 @@ import {
   RecordConflictError,
   RecordNotFoundError,
 } from './runtime/runtime.errors';
+import type { WebsocketRuntimeEngine } from './runtime/websocket/websocket-runtime';
+import { websocketRuntimeRoutes } from './runtime/websocket/websocket.routes';
 
 export interface AppDependencies {
   authService: AuthService;
@@ -31,6 +33,7 @@ export interface AppDependencies {
   generationService: GenerationService;
   restRuntime: RestRuntimeEngine;
   graphqlRuntime: GraphqlRuntimeEngine;
+  websocketRuntime: WebsocketRuntimeEngine;
 }
 
 export interface BuildAppOptions {
@@ -46,6 +49,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   const app = Fastify({ logger: options.logger ?? false });
 
   await app.register(cors, { origin: true });
+  await app.register(websocket);
   await app.register(jwtPlugin, { secret: options.jwtSecret });
 
   // Single place where errors become HTTP responses (§9): domain errors map to
@@ -78,9 +82,6 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     if (error instanceof InjectedFaultError) {
       return reply.code(500).send({ error: 'InjectedError', message: error.message });
     }
-    if (error instanceof UnsupportedProtocolError) {
-      return reply.code(400).send({ error: 'UnsupportedProtocol', message: error.message });
-    }
     if (error instanceof GenerationValidationError || error instanceof LlmRequestError) {
       request.log.error(error, 'AI generation failed');
       return reply.code(502).send({
@@ -109,10 +110,14 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     generationService: options.deps.generationService,
   });
   // Registered before the generic /:publicId/:resource REST routes: Fastify
-  // prefers the static "graphql" segment, reserving it as a path name.
+  // prefers the static "graphql"/"ws" segments, reserving them as path names.
   await app.register(graphqlRuntimeRoutes, {
     prefix: RUNTIME_PREFIX,
     engine: options.deps.graphqlRuntime,
+  });
+  await app.register(websocketRuntimeRoutes, {
+    prefix: RUNTIME_PREFIX,
+    engine: options.deps.websocketRuntime,
   });
   await app.register(restRuntimeRoutes, {
     prefix: RUNTIME_PREFIX,

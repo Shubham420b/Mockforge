@@ -7,7 +7,6 @@ import type {
   RequestResponsePairInput,
 } from '@mockforge/shared';
 
-import { UnsupportedProtocolError } from './generation.errors';
 import { buildRuleFromPair } from './pair-rule';
 
 const MAX_ATTEMPTS = 3;
@@ -25,9 +24,6 @@ export class GenerationService {
   ) {}
 
   describeMock(input: DescribeMockInput): Promise<GeneratedMock> {
-    if (input.protocol === 'websocket') {
-      throw new UnsupportedProtocolError(input.protocol);
-    }
     return this.withRetry(() => this.provider.generateFromDescription(input));
   }
 

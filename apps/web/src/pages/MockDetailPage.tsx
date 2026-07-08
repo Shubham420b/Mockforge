@@ -18,7 +18,7 @@ import {
   ProtocolBadge,
 } from '../components/ui';
 import { useDeleteMock, useMock, useResetMockState, useUpdateMock } from '../hooks/useMocks';
-import { liveGraphqlUrl, liveMockUrl } from '../lib/api';
+import { liveGraphqlUrl, liveMockUrl, liveWebsocketUrl } from '../lib/api';
 
 function behaviorFromMock(mock: MockDetail): BehaviorValues {
   return {
@@ -120,7 +120,9 @@ export function MockDetailPage() {
           url={
             mock.config.protocol === 'graphql'
               ? liveGraphqlUrl(mock.publicId)
-              : liveMockUrl(mock.publicId, mock.config.resource)
+              : mock.config.protocol === 'websocket'
+                ? liveWebsocketUrl(mock.publicId)
+                : liveMockUrl(mock.publicId, mock.config.resource)
           }
         />
         {mock.config.protocol === 'graphql' ? (
@@ -135,6 +137,12 @@ export function MockDetailPage() {
               open GraphiQL
             </a>{' '}
             to explore the schema interactively. Mutations persist for this mock.
+          </p>
+        ) : mock.config.protocol === 'websocket' ? (
+          <p className="mt-3 text-xs text-slate-500">
+            Connect any WebSocket client to receive a generated event every{' '}
+            {mock.config.stream.intervalMs}ms. Try it:{' '}
+            <code className="text-slate-400">npx wscat -c {liveWebsocketUrl(mock.publicId)}</code>
           </p>
         ) : (
           <p className="mt-3 text-xs text-slate-500">

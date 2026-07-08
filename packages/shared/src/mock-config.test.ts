@@ -131,6 +131,34 @@ describe('graphql config variant', () => {
   });
 });
 
+describe('websocket config variant', () => {
+  it('accepts a websocket config and defaults the stream interval', () => {
+    const parsed = mockConfigSchema.parse({ ...validConfig, protocol: 'websocket' });
+
+    expect(parsed.protocol).toBe('websocket');
+    if (parsed.protocol === 'websocket') {
+      expect(parsed.stream.intervalMs).toBe(1000);
+    }
+  });
+
+  it('rejects out-of-range stream intervals', () => {
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        protocol: 'websocket',
+        stream: { intervalMs: 10 },
+      }),
+    ).toThrow();
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        protocol: 'websocket',
+        stream: { intervalMs: 120_000 },
+      }),
+    ).toThrow();
+  });
+});
+
 describe('generatedMockSchema', () => {
   it('accepts a full generated mock', () => {
     const parsed = generatedMockSchema.parse({
