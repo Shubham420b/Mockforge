@@ -1,7 +1,12 @@
-import type { MockStateRecord, MockStateStore } from '../runtime/state/mock-state-store';
+import type {
+  MockStateRecord,
+  MockStateStore,
+  RateWindow,
+} from '../runtime/state/mock-state-store';
 
 export class InMemoryMockStateStore implements MockStateStore {
   private readonly state = new Map<string, Map<string, MockStateRecord>>();
+  private readonly rateWindows = new Map<string, { count: number; expiresAtMs: number }>();
 
   exists(publicId: string): Promise<boolean> {
     return Promise.resolve(this.state.has(publicId));
@@ -38,5 +43,19 @@ export class InMemoryMockStateStore implements MockStateStore {
   clear(publicId: string): Promise<void> {
     this.state.delete(publicId);
     return Promise.resolve();
+  }
+
+  incrementRateWindow(publicId: string, windowSeconds: number): Promise<RateWindow> {
+    const now = Date.now();
+    const window = this.rateWindows.get(publicId);
+    if (!window || window.expiresAtMs <= now) {
+      this.rateWindows.set(publicId, { count: 1, expiresAtMs: now + windowSeconds * 1000 });
+      return Promise.resolve({ count: 1, retryAfterSeconds: windowSeconds });
+    }
+    window.count += 1;
+    return Promise.resolve({
+      count: window.count,
+      retryAfterSeconds: Math.max(1, Math.ceil((window.expiresAtMs - now) / 1000)),
+    });
   }
 }

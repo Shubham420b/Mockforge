@@ -27,3 +27,11 @@ export class InjectedFaultError extends Error {
     this.name = 'InjectedFaultError';
   }
 }
+
+/** Thrown when the configured rate limit is exceeded — maps to 429 + Retry-After (FR-5.4). */
+export class RateLimitExceededError extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super('Rate limit exceeded — simulated by mock configuration');
+    this.name = 'RateLimitExceededError';
+  }
+}

@@ -3,7 +3,7 @@ import type { MockDetail } from '@mockforge/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
-import { BehaviorFields } from '../components/BehaviorFields';
+import { BehaviorFields, behaviorValuesFrom, toBehaviorConfig } from '../components/BehaviorFields';
 import type { BehaviorValues } from '../components/BehaviorFields';
 import { ConfigPreview } from '../components/ConfigPreview';
 import { LiveUrl } from '../components/LiveUrl';
@@ -22,9 +22,7 @@ import { liveGraphqlUrl, liveMockUrl, liveWebsocketUrl } from '../lib/api';
 
 function behaviorFromMock(mock: MockDetail): BehaviorValues {
   return {
-    latencyMs:
-      typeof mock.config.behavior.latencyMs === 'number' ? mock.config.behavior.latencyMs : 0,
-    errorRatePercent: Math.round(mock.config.behavior.errorRate * 100),
+    ...behaviorValuesFrom(mock.config.behavior),
     recordCount: mock.config.recordCount ?? '',
   };
 }
@@ -56,10 +54,7 @@ export function MockDetailPage() {
       config: {
         ...mock.config,
         recordCount: behaviorValues.recordCount === '' ? undefined : behaviorValues.recordCount,
-        behavior: {
-          latencyMs: behaviorValues.latencyMs,
-          errorRate: behaviorValues.errorRatePercent / 100,
-        },
+        behavior: toBehaviorConfig(behaviorValues),
       },
     });
     setBehavior(null);

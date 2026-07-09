@@ -283,6 +283,25 @@ describe('REST runtime', () => {
     expect(response.json<{ error: string }>().error).toBe('InjectedError');
   });
 
+  it('returns 429 with Retry-After once the rate limit is exhausted (FR-5.4)', async () => {
+    const mock = await createMock({
+      ...baseConfig,
+      behavior: { latencyMs: 0, errorRate: 0, rateLimit: { maxRequests: 3, windowSeconds: 60 } },
+    });
+    const url = `/mock/${mock.publicId}/orders`;
+
+    for (let i = 0; i < 3; i++) {
+      expect((await app.inject({ method: 'GET', url })).statusCode).toBe(200);
+    }
+
+    const limited = await app.inject({ method: 'GET', url });
+    expect(limited.statusCode).toBe(429);
+    expect(limited.json<{ error: string }>().error).toBe('RateLimitExceeded');
+    const retryAfter = Number(limited.headers['retry-after']);
+    expect(retryAfter).toBeGreaterThan(0);
+    expect(retryAfter).toBeLessThanOrEqual(60);
+  });
+
   it('applies configured latency (FR-5.1)', async () => {
     const mock = await createMock({
       ...baseConfig,

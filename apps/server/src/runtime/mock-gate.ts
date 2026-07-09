@@ -2,7 +2,11 @@ import type { Latency, MockConfig, MockProtocol } from '@mockforge/shared';
 
 import { buildSeedRecords } from './data/generator';
 import { createRng } from './data/rng';
-import { InjectedFaultError, MockEndpointNotFoundError } from './runtime.errors';
+import {
+  InjectedFaultError,
+  MockEndpointNotFoundError,
+  RateLimitExceededError,
+} from './runtime.errors';
 import type { MockStateStore } from './state/mock-state-store';
 
 /** The narrow read surface the runtime needs (§7 ISP) — not the full repository. */
@@ -46,6 +50,15 @@ export async function gateMockRequest(
     throw new MockEndpointNotFoundError();
   }
   const config = mock.config;
+
+  // Checked before latency, like a real limiter: rejected requests fail fast.
+  const rateLimit = config.behavior.rateLimit;
+  if (rateLimit) {
+    const window = await store.incrementRateWindow(publicId, rateLimit.windowSeconds);
+    if (window.count > rateLimit.maxRequests) {
+      throw new RateLimitExceededError(window.retryAfterSeconds);
+    }
+  }
 
   const latency = resolveLatency(config.behavior.latencyMs, options.random);
   if (latency > 0) {

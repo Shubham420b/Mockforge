@@ -21,6 +21,7 @@ import { restRuntimeRoutes } from './runtime/rest/rest.routes';
 import {
   InjectedFaultError,
   MockEndpointNotFoundError,
+  RateLimitExceededError,
   RecordConflictError,
   RecordNotFoundError,
 } from './runtime/runtime.errors';
@@ -81,6 +82,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     }
     if (error instanceof InjectedFaultError) {
       return reply.code(500).send({ error: 'InjectedError', message: error.message });
+    }
+    if (error instanceof RateLimitExceededError) {
+      void reply.header('retry-after', String(error.retryAfterSeconds));
+      return reply.code(429).send({ error: 'RateLimitExceeded', message: error.message });
     }
     if (error instanceof GenerationValidationError || error instanceof LlmRequestError) {
       request.log.error(error, 'AI generation failed');

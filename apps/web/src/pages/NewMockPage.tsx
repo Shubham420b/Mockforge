@@ -2,7 +2,7 @@ import type { GeneratedMock, HttpMethod, MockProtocol } from '@mockforge/shared'
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BehaviorFields } from '../components/BehaviorFields';
+import { BehaviorFields, behaviorValuesFrom, toBehaviorConfig } from '../components/BehaviorFields';
 import type { BehaviorValues } from '../components/BehaviorFields';
 import { ConfigPreview } from '../components/ConfigPreview';
 import {
@@ -49,6 +49,8 @@ export function NewMockPage() {
     latencyMs: 0,
     errorRatePercent: 0,
     recordCount: '',
+    rateLimitMaxRequests: '',
+    rateLimitWindowSeconds: '',
   });
 
   const describe = useDescribeMock();
@@ -76,11 +78,7 @@ export function NewMockPage() {
     setDraft(generated);
     setName(generated.name);
     setBehavior({
-      latencyMs:
-        typeof generated.config.behavior.latencyMs === 'number'
-          ? generated.config.behavior.latencyMs
-          : 0,
-      errorRatePercent: Math.round(generated.config.behavior.errorRate * 100),
+      ...behaviorValuesFrom(generated.config.behavior),
       recordCount: generated.config.recordCount ?? '',
     });
   };
@@ -92,10 +90,7 @@ export function NewMockPage() {
       config: {
         ...draft.config,
         recordCount: behavior.recordCount === '' ? undefined : behavior.recordCount,
-        behavior: {
-          latencyMs: behavior.latencyMs,
-          errorRate: behavior.errorRatePercent / 100,
-        },
+        behavior: toBehaviorConfig(behavior),
       },
     });
     void navigate(`/mocks/${mock.id}`);

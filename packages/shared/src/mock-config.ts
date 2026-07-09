@@ -66,9 +66,21 @@ export const latencySchema = z.union([
 ]);
 export type Latency = z.infer<typeof latencySchema>;
 
+const MAX_RATE_LIMIT_REQUESTS = 10_000;
+const MAX_RATE_LIMIT_WINDOW_SECONDS = 3600;
+
+/** FR-5.4: requests beyond maxRequests within a window get a 429. */
+export const rateLimitSchema = z.object({
+  maxRequests: z.number().int().min(1).max(MAX_RATE_LIMIT_REQUESTS),
+  windowSeconds: z.number().int().min(1).max(MAX_RATE_LIMIT_WINDOW_SECONDS),
+});
+export type RateLimit = z.infer<typeof rateLimitSchema>;
+
 export const mockBehaviorSchema = z.object({
   latencyMs: latencySchema.default(0),
   errorRate: z.number().min(0).max(1).default(0),
+  /** Absent means unlimited. */
+  rateLimit: rateLimitSchema.optional(),
 });
 export type MockBehavior = z.infer<typeof mockBehaviorSchema>;
 

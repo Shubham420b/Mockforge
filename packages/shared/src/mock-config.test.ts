@@ -39,6 +39,28 @@ describe('mockConfigSchema', () => {
     ).toThrow();
   });
 
+  it('accepts an optional rate limit and rejects out-of-range values (FR-5.4)', () => {
+    const parsed = mockConfigSchema.parse({
+      ...validConfig,
+      behavior: { rateLimit: { maxRequests: 100, windowSeconds: 60 } },
+    });
+    expect(parsed.behavior.rateLimit).toEqual({ maxRequests: 100, windowSeconds: 60 });
+    expect(mockConfigSchema.parse(validConfig).behavior.rateLimit).toBeUndefined();
+
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        behavior: { rateLimit: { maxRequests: 0, windowSeconds: 60 } },
+      }),
+    ).toThrow();
+    expect(() =>
+      mockConfigSchema.parse({
+        ...validConfig,
+        behavior: { rateLimit: { maxRequests: 10, windowSeconds: 7200 } },
+      }),
+    ).toThrow();
+  });
+
   it('rejects a latency range where min exceeds max', () => {
     expect(() =>
       mockConfigSchema.parse({

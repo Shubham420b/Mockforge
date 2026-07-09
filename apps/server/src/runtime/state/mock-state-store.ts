@@ -2,6 +2,13 @@ import type { Redis } from 'ioredis';
 
 export type MockStateRecord = Record<string, unknown>;
 
+export interface RateWindow {
+  /** Requests seen in the current window, including this one. */
+  count: number;
+  /** Seconds until the window resets — the Retry-After value. */
+  retryAfterSeconds: number;
+}
+
 /**
  * Per-mock mutable CRUD state, keyed by publicId (§2: state lives in Redis,
  * not process memory, so the serving layer stays stateless).
@@ -14,9 +21,12 @@ export interface MockStateStore {
   put(publicId: string, id: string, record: MockStateRecord): Promise<void>;
   delete(publicId: string, id: string): Promise<boolean>;
   clear(publicId: string): Promise<void>;
+  /** FR-5.4: count a request against the mock's fixed rate window. */
+  incrementRateWindow(publicId: string, windowSeconds: number): Promise<RateWindow>;
 }
 
 const KEY_PREFIX = 'mock:state:';
+const RATE_KEY_PREFIX = 'mock:ratelimit:';
 
 export class RedisMockStateStore implements MockStateStore {
   constructor(private readonly redis: Redis) {}
@@ -59,5 +69,19 @@ export class RedisMockStateStore implements MockStateStore {
 
   async clear(publicId: string): Promise<void> {
     await this.redis.del(this.key(publicId));
+  }
+
+  async incrementRateWindow(publicId: string, windowSeconds: number): Promise<RateWindow> {
+    const key = `${RATE_KEY_PREFIX}${publicId}`;
+    // Fixed window: the first INCR of a window starts its TTL (EXPIRE NX).
+    const results = await this.redis
+      .multi()
+      .incr(key)
+      .expire(key, windowSeconds, 'NX')
+      .ttl(key)
+      .exec();
+    const count = Number(results?.[0]?.[1] ?? 1);
+    const ttl = Number(results?.[2]?.[1] ?? windowSeconds);
+    return { count, retryAfterSeconds: ttl > 0 ? ttl : windowSeconds };
   }
 }
