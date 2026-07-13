@@ -148,7 +148,11 @@ export function MockDetailPage() {
       </Card>
 
       <Card title="Behaviour">
-        <BehaviorFields values={behaviorValues} onChange={setBehavior} />
+        <BehaviorFields
+          values={behaviorValues}
+          onChange={setBehavior}
+          protocol={mock.config.protocol}
+        />
         <div className="mt-4 flex items-center gap-3">
           <button
             type="button"

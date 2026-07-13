@@ -252,7 +252,11 @@ export function NewMockPage() {
           <ConfigPreview config={draft.config} />
 
           <Card title="Behaviour">
-            <BehaviorFields values={behavior} onChange={setBehavior} />
+            <BehaviorFields
+              values={behavior}
+              onChange={setBehavior}
+              protocol={draft.config.protocol}
+            />
           </Card>
 
           <Card title="Save">

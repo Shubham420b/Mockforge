@@ -1,4 +1,4 @@
-import type { MockBehavior } from '@mockforge/shared';
+import type { MockBehavior, MockProtocol } from '@mockforge/shared';
 
 import { FieldLabel, inputClass } from './ui';
 
@@ -42,9 +42,12 @@ function optionalNumber(raw: string): number | '' {
 export function BehaviorFields({
   values,
   onChange,
+  protocol,
 }: {
   values: BehaviorValues;
   onChange: (values: BehaviorValues) => void;
+  /** Record count only seeds a CRUD dataset — meaningless for a WebSocket stream. */
+  protocol: MockProtocol;
 }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -75,20 +78,22 @@ export function BehaviorFields({
           }
         />
       </div>
-      <div>
-        <FieldLabel>Record count</FieldLabel>
-        <input
-          type="number"
-          min={1}
-          max={1000}
-          placeholder="sample size"
-          className={inputClass}
-          value={values.recordCount}
-          onChange={(event) =>
-            onChange({ ...values, recordCount: optionalNumber(event.target.value) })
-          }
-        />
-      </div>
+      {protocol !== 'websocket' ? (
+        <div>
+          <FieldLabel>Record count</FieldLabel>
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            placeholder="sample size"
+            className={inputClass}
+            value={values.recordCount}
+            onChange={(event) =>
+              onChange({ ...values, recordCount: optionalNumber(event.target.value) })
+            }
+          />
+        </div>
+      ) : null}
       <div>
         <FieldLabel>Rate limit (requests)</FieldLabel>
         <input

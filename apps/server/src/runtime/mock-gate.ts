@@ -68,7 +68,9 @@ export async function gateMockRequest(
     throw new InjectedFaultError();
   }
 
-  if (!(await store.exists(publicId))) {
+  // WebSocket has no CRUD dataset to seed — its engine only ever generates a
+  // fresh record per tick, so seeding here would just write unread state.
+  if (config.protocol !== 'websocket' && !(await store.exists(publicId))) {
     await store.putMany(publicId, buildSeedRecords(config, createRng(publicId)));
   }
   return { config, updatedAt: mock.updatedAt };
