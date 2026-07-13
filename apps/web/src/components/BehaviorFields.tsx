@@ -104,7 +104,7 @@ export function BehaviorFields({
         />
       </div>
       <div>
-        <FieldLabel>…per window (seconds)</FieldLabel>
+        <FieldLabel>Rate limit window (seconds)</FieldLabel>
         <input
           type="number"
           min={1}
