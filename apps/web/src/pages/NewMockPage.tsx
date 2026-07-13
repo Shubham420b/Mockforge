@@ -13,15 +13,21 @@ import {
   FieldLabel,
   inputClass,
 } from '../components/ui';
-import { useDescribeMock, useInferFromExample, useInferFromPair } from '../hooks/useGeneration';
+import {
+  useDescribeMock,
+  useGenerateFromDatabase,
+  useInferFromExample,
+  useInferFromPair,
+} from '../hooks/useGeneration';
 import { useCreateMock } from '../hooks/useMocks';
 
-type CreationMode = 'describe' | 'example' | 'pair';
+type CreationMode = 'describe' | 'example' | 'pair' | 'database';
 
 const MODE_LABELS: Record<CreationMode, string> = {
   describe: 'Describe in English',
   example: 'Paste example response',
   pair: 'Request/response pair',
+  database: 'From database',
 };
 
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -43,6 +49,8 @@ export function NewMockPage() {
   const [pairStatus, setPairStatus] = useState(200);
   const [pairRequestJson, setPairRequestJson] = useState('');
   const [pairResponseJson, setPairResponseJson] = useState('');
+  const [connectionString, setConnectionString] = useState('');
+  const [requirement, setRequirement] = useState('');
   const [draft, setDraft] = useState<GeneratedMock | null>(null);
   const [name, setName] = useState('');
   const [behavior, setBehavior] = useState<BehaviorValues>({
@@ -56,8 +64,16 @@ export function NewMockPage() {
   const describe = useDescribeMock();
   const infer = useInferFromExample();
   const inferPair = useInferFromPair();
+  const fromDatabase = useGenerateFromDatabase();
   const createMock = useCreateMock();
-  const generation = mode === 'describe' ? describe : mode === 'example' ? infer : inferPair;
+  const generation =
+    mode === 'describe'
+      ? describe
+      : mode === 'example'
+        ? infer
+        : mode === 'pair'
+          ? inferPair
+          : fromDatabase;
 
   const optionalDescription = description.trim() === '' ? undefined : description;
 
@@ -67,14 +83,16 @@ export function NewMockPage() {
         ? await describe.mutateAsync({ protocol, description })
         : mode === 'example'
           ? await infer.mutateAsync({ exampleJson, description: optionalDescription })
-          : await inferPair.mutateAsync({
-              method: pairMethod,
-              path: pairPath,
-              requestJson: pairRequestJson.trim() === '' ? undefined : pairRequestJson,
-              responseStatus: pairStatus,
-              responseJson: pairResponseJson,
-              description: optionalDescription,
-            });
+          : mode === 'pair'
+            ? await inferPair.mutateAsync({
+                method: pairMethod,
+                path: pairPath,
+                requestJson: pairRequestJson.trim() === '' ? undefined : pairRequestJson,
+                responseStatus: pairStatus,
+                responseJson: pairResponseJson,
+                description: optionalDescription,
+              })
+            : await fromDatabase.mutateAsync({ connectionString, requirement, protocol });
     setDraft(generated);
     setName(generated.name);
     setBehavior({
@@ -102,7 +120,7 @@ export function NewMockPage() {
 
       <Card>
         <div className="mb-4 flex gap-2">
-          {(['describe', 'example', 'pair'] as const).map((option) => (
+          {(['describe', 'example', 'pair', 'database'] as const).map((option) => (
             <button
               key={option}
               type="button"
@@ -116,7 +134,7 @@ export function NewMockPage() {
           ))}
         </div>
 
-        {mode === 'describe' ? (
+        {mode === 'describe' || mode === 'database' ? (
           <div className="mb-4">
             <FieldLabel>Protocol</FieldLabel>
             <div className="flex gap-2">
@@ -212,22 +230,50 @@ export function NewMockPage() {
           </>
         ) : null}
 
-        <div className="mb-4">
-          <FieldLabel>
-            {mode === 'describe' ? 'What should this endpoint return?' : 'Context (optional)'}
-          </FieldLabel>
-          <textarea
-            rows={mode === 'describe' ? 4 : 2}
-            className={inputClass}
-            placeholder={
-              mode === 'describe'
-                ? 'e.g. a paginated list of 50 e-commerce orders, each with a customer, line items, and a status'
-                : 'e.g. this is a single order from our billing API'
-            }
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-          />
-        </div>
+        {mode === 'database' ? (
+          <>
+            <div className="mb-4">
+              <FieldLabel>Database connection string</FieldLabel>
+              <input
+                type="password"
+                className={`${inputClass} font-mono`}
+                placeholder="postgresql://user:password@host:5432/dbname"
+                value={connectionString}
+                onChange={(event) => setConnectionString(event.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-500">
+                Read-only — used once to introspect the schema, never stored.
+              </p>
+            </div>
+            <div className="mb-4">
+              <FieldLabel>What endpoint do you need?</FieldLabel>
+              <textarea
+                rows={3}
+                className={inputClass}
+                placeholder="e.g. tasks for a given project, each with its assignee and labels"
+                value={requirement}
+                onChange={(event) => setRequirement(event.target.value)}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="mb-4">
+            <FieldLabel>
+              {mode === 'describe' ? 'What should this endpoint return?' : 'Context (optional)'}
+            </FieldLabel>
+            <textarea
+              rows={mode === 'describe' ? 4 : 2}
+              className={inputClass}
+              placeholder={
+                mode === 'describe'
+                  ? 'e.g. a paginated list of 50 e-commerce orders, each with a customer, line items, and a status'
+                  : 'e.g. this is a single order from our billing API'
+              }
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+            />
+          </div>
+        )}
 
         <button
           type="button"
@@ -238,7 +284,9 @@ export function NewMockPage() {
               ? !description.trim()
               : mode === 'example'
                 ? !exampleJson.trim()
-                : !pairPath.trim() || !pairResponseJson.trim())
+                : mode === 'pair'
+                  ? !pairPath.trim() || !pairResponseJson.trim()
+                  : !connectionString.trim() || !requirement.trim())
           }
           className={buttonPrimaryClass}
         >

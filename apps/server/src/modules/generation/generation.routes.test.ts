@@ -1,8 +1,33 @@
+import { FakeProvider } from '@mockforge/llm';
 import { generatedMockSchema } from '@mockforge/shared';
+import type { DatabaseSchema } from '@mockforge/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildTestApp } from '../../test/test-app';
+
+import { DatabaseIntrospectionError } from './generation.errors';
+import { GenerationService } from './generation.service';
+
+const fakeSchema: DatabaseSchema = {
+  tables: [
+    {
+      name: 'projects',
+      columns: [
+        { name: 'id', dataType: 'uuid', nullable: false, isPrimaryKey: true },
+        { name: 'name', dataType: 'varchar', nullable: false, isPrimaryKey: false },
+        {
+          name: 'status',
+          dataType: 'project_status',
+          nullable: false,
+          isPrimaryKey: false,
+          enumValues: ['active', 'archived'],
+        },
+      ],
+      foreignKeys: [],
+    },
+  ],
+};
 
 describe('generation routes', () => {
   let app: FastifyInstance;
@@ -111,5 +136,72 @@ describe('generation routes', () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('generates a mock from an introspected database schema (FR-1.8)', async () => {
+    const dbApp = await buildTestApp({
+      generationService: new GenerationService(
+        new FakeProvider(),
+        () => Promise.resolve(),
+        () => Promise.resolve(fakeSchema),
+      ),
+    });
+    const dbToken = (
+      await dbApp.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { email: 'db@example.com', password: 'password123' },
+      })
+    ).json<{ token: string }>().token;
+
+    const response = await dbApp.inject({
+      method: 'POST',
+      url: '/api/generation/from-database',
+      headers: { authorization: `Bearer ${dbToken}` },
+      payload: {
+        connectionString: 'postgresql://demo:demo@localhost:5433/projectmgmt',
+        requirement: 'projects with their status',
+        protocol: 'rest',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const generated = generatedMockSchema.parse(response.json());
+    expect(generated.config.resource).toBe('projects');
+    const status = generated.config.fields.find((field) => field.name === 'status');
+    expect(status?.type).toBe('enum');
+    await dbApp.close();
+  });
+
+  it('maps an introspection failure to a clean 400 (no credential leak)', async () => {
+    const dbApp = await buildTestApp({
+      generationService: new GenerationService(
+        new FakeProvider(),
+        () => Promise.resolve(),
+        () => Promise.reject(new DatabaseIntrospectionError('Could not connect to the database')),
+      ),
+    });
+    const dbToken = (
+      await dbApp.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { email: 'dbfail@example.com', password: 'password123' },
+      })
+    ).json<{ token: string }>().token;
+
+    const response = await dbApp.inject({
+      method: 'POST',
+      url: '/api/generation/from-database',
+      headers: { authorization: `Bearer ${dbToken}` },
+      payload: {
+        connectionString: 'postgresql://nope:nope@localhost:9999/missing',
+        requirement: 'anything',
+        protocol: 'rest',
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json<{ error: string }>().error).toBe('DatabaseIntrospectionFailed');
+    await dbApp.close();
   });
 });

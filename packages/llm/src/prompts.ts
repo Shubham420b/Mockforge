@@ -1,8 +1,10 @@
 import type {
+  DatabaseSchema,
   DescribeMockInput,
   ExampleResponseInput,
   MockProtocol,
   RequestResponsePairInput,
+  SchemaGenerationInput,
 } from '@mockforge/shared';
 
 function outputContract(protocol: MockProtocol): string {
@@ -75,6 +77,50 @@ ${input.exampleJson}
 """
 ${context}
 ${outputContract('rest')}`;
+}
+
+/** Compact, token-friendly rendering of an introspected schema for the prompt. */
+export function formatSchema(schema: DatabaseSchema): string {
+  return schema.tables
+    .map((table) => {
+      const columns = table.columns
+        .map((column) => {
+          const parts = [`${column.name} ${column.dataType}`];
+          if (column.isPrimaryKey) parts.push('PK');
+          if (!column.nullable) parts.push('NOT NULL');
+          if (column.enumValues) parts.push(`enum(${column.enumValues.join(', ')})`);
+          return `    ${parts.join(' ')}`;
+        })
+        .join('\n');
+      const foreignKeys = table.foreignKeys
+        .map((fk) => `    ${fk.column} -> ${fk.referencesTable}.${fk.referencesColumn}`)
+        .join('\n');
+      return `Table ${table.name}:\n${columns}${foreignKeys ? `\n  Foreign keys:\n${foreignKeys}` : ''}`;
+    })
+    .join('\n\n');
+}
+
+export function buildSchemaPrompt(input: SchemaGenerationInput): string {
+  const protocol = input.protocol === 'graphql' ? 'graphql' : 'rest';
+  return `You design mock ${protocol === 'graphql' ? 'GraphQL' : 'REST'} APIs from a real database schema. A backend developer gives you the database structure and a requirement; you produce a mock whose fields faithfully mirror the real columns and relationships.
+
+Database schema (introspected):
+"""
+${formatSchema(input.schema)}
+"""
+
+Developer's requirement:
+"""
+${input.requirement}
+"""
+
+Map the schema to the mock faithfully:
+- Choose the resource/type from the table the requirement is primarily about.
+- Field names and types must match the real columns: uuid->uuid, varchar/text->string, int*/numeric/float*->number, bool->boolean, date/timestamp*->date, a Postgres enum column->enum with its exact values.
+- When the requirement implies related data, resolve foreign keys into nested objects (type "object" with the referenced table's fields) or arrays of objects for one-to-many, instead of exposing raw *_id columns.
+- Convert snake_case column names to camelCase field names.
+
+${outputContract(protocol)}`;
 }
 
 export function buildPairPrompt(input: RequestResponsePairInput): string {

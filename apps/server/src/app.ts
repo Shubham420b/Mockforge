@@ -9,6 +9,7 @@ import { EmailAlreadyRegisteredError, InvalidCredentialsError } from './modules/
 import { authRoutes } from './modules/auth/auth.routes';
 import type { AuthService } from './modules/auth/auth.service';
 import { jwtPlugin } from './modules/auth/jwt.plugin';
+import { DatabaseIntrospectionError } from './modules/generation/generation.errors';
 import { generationRoutes } from './modules/generation/generation.routes';
 import type { GenerationService } from './modules/generation/generation.service';
 import { MockNotFoundError } from './modules/mocks/mocks.errors';
@@ -86,6 +87,11 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     if (error instanceof RateLimitExceededError) {
       void reply.header('retry-after', String(error.retryAfterSeconds));
       return reply.code(429).send({ error: 'RateLimitExceeded', message: error.message });
+    }
+    if (error instanceof DatabaseIntrospectionError) {
+      // The message is safe to surface (no credentials); the cause is logged only.
+      request.log.warn(error, 'Database introspection failed');
+      return reply.code(400).send({ error: 'DatabaseIntrospectionFailed', message: error.message });
     }
     if (error instanceof GenerationValidationError || error instanceof LlmRequestError) {
       request.log.error(error, 'AI generation failed');

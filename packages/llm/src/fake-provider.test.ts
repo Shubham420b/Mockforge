@@ -25,4 +25,40 @@ describe('FakeProvider', () => {
     expect(() => generatedMockSchema.parse(result)).not.toThrow();
     expect(result.config.fields.length).toBeGreaterThan(0);
   });
+
+  it('maps an introspected schema to fields, including enum columns', async () => {
+    const result = await provider.inferFromSchema({
+      protocol: 'rest',
+      requirement: 'all users',
+      schema: {
+        tables: [
+          {
+            name: 'users',
+            columns: [
+              { name: 'id', dataType: 'uuid', nullable: false, isPrimaryKey: true },
+              { name: 'full_name', dataType: 'varchar', nullable: false, isPrimaryKey: false },
+              { name: 'created_at', dataType: 'timestamptz', nullable: false, isPrimaryKey: false },
+              {
+                name: 'role',
+                dataType: 'user_role',
+                nullable: false,
+                isPrimaryKey: false,
+                enumValues: ['admin', 'member'],
+              },
+            ],
+            foreignKeys: [],
+          },
+        ],
+      },
+    });
+
+    expect(() => generatedMockSchema.parse(result)).not.toThrow();
+    expect(result.config.resource).toBe('users');
+    const byName = Object.fromEntries(result.config.fields.map((field) => [field.name, field]));
+    // snake_case columns become camelCase fields with mapped types.
+    expect(byName.id?.type).toBe('uuid');
+    expect(byName.fullName?.type).toBe('string');
+    expect(byName.createdAt?.type).toBe('date');
+    expect(byName.role).toMatchObject({ type: 'enum', enumValues: ['admin', 'member'] });
+  });
 });

@@ -76,6 +76,7 @@ One language end to end (TypeScript) to keep a solo build coherent.
 | GraphQL           | **graphql-js + GraphQL Yoga**   | Build schemas dynamically at runtime; supports subscriptions/WS         |
 | WebSocket         | **ws** (+ Yoga for GQL subs)    | Simple, battle-tested                                                   |
 | Database          | PostgreSQL + **Prisma**         | Type-safe queries, migrations, great DX                                 |
+| DB introspection  | **pg**                          | Read a user's DB schema at creation time (FR-1.8); not for our own data |
 | State / cache     | Redis + **ioredis**             | Per-mock CRUD state, rate limits, response cache                        |
 | Validation        | **Zod**                         | TS-first runtime validation; used for LLM output + env + DTOs           |
 | Frontend          | React + TS + **Vite**           | Fast dev, modern tooling                                                |

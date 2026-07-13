@@ -38,6 +38,10 @@ class FlakyProvider implements LlmProvider {
   inferFromRequestResponse(): Promise<GeneratedMock> {
     return Promise.reject(new Error('not under test'));
   }
+
+  inferFromSchema(): Promise<GeneratedMock> {
+    return Promise.reject(new Error('not under test'));
+  }
 }
 
 describe('GenerationService', () => {
@@ -124,5 +128,45 @@ describe('GenerationService', () => {
         },
       ]);
     }
+  });
+
+  it('introspects once then generates a schema-faithful mock (FR-1.8)', async () => {
+    const introspectCalls: string[] = [];
+    const introspect = (connectionString: string) => {
+      introspectCalls.push(connectionString);
+      return Promise.resolve({
+        tables: [
+          {
+            name: 'tasks',
+            columns: [
+              { name: 'id', dataType: 'uuid', nullable: false, isPrimaryKey: true },
+              { name: 'title', dataType: 'varchar', nullable: false, isPrimaryKey: false },
+              {
+                name: 'status',
+                dataType: 'task_status',
+                nullable: false,
+                isPrimaryKey: false,
+                enumValues: ['todo', 'in_progress', 'done'],
+              },
+            ],
+            foreignKeys: [],
+          },
+        ],
+      });
+    };
+    const service = new GenerationService(new FakeProvider(), instantSleep([]), introspect);
+
+    const result = await service.generateFromDatabase({
+      connectionString: 'postgresql://demo:demo@localhost:5433/projectmgmt',
+      requirement: 'all tasks',
+      protocol: 'rest',
+    });
+
+    expect(introspectCalls).toHaveLength(1);
+    // FakeProvider maps the introspected table's columns straight to fields.
+    expect(result.config.resource).toBe('tasks');
+    const status = result.config.fields.find((field) => field.name === 'status');
+    expect(status?.type).toBe('enum');
+    expect(status?.enumValues).toEqual(['todo', 'in_progress', 'done']);
   });
 });

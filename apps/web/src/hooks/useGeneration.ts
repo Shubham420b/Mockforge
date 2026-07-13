@@ -2,6 +2,7 @@ import type {
   DescribeMockInput,
   ExampleResponseInput,
   GeneratedMock,
+  GenerateFromDatabaseInput,
   RequestResponsePairInput,
 } from '@mockforge/shared';
 import { useMutation } from '@tanstack/react-query';
@@ -30,5 +31,17 @@ export function useInferFromPair() {
   return useMutation({
     mutationFn: (input: RequestResponsePairInput) =>
       apiFetch<GeneratedMock>('/api/generation/from-pair', { method: 'POST', body: input, token }),
+  });
+}
+
+export function useGenerateFromDatabase() {
+  const { token } = useAuth();
+  return useMutation({
+    mutationFn: (input: GenerateFromDatabaseInput) =>
+      apiFetch<GeneratedMock>('/api/generation/from-database', {
+        method: 'POST',
+        body: input,
+        token,
+      }),
   });
 }

@@ -15,5 +15,22 @@ services:
     ports:
       - '6379:6379'
 
+  # Demo domain database for the "generate from database schema" mode. Separate
+  # from the control-plane Postgres above; seeded once from demo/. MockForge
+  # only ever introspects (reads) it. Connect with:
+  #   postgresql://demo:demo@localhost:5433/projectmgmt
+  demo-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+      POSTGRES_DB: projectmgmt
+    ports:
+      - '5433:5432'
+    volumes:
+      - demodata:/var/lib/postgresql/data
+      - ./demo/project-management.sql:/docker-entrypoint-initdb.d/01-project-management.sql:ro
+
 volumes:
   pgdata:
+  demodata:

@@ -1,12 +1,29 @@
 import { generatedMockSchema } from '@mockforge/shared';
 import type {
+  DatabaseColumn,
   DescribeMockInput,
   ExampleResponseInput,
+  FieldType,
   GeneratedMock,
   RequestResponsePairInput,
+  SchemaGenerationInput,
 } from '@mockforge/shared';
 
 import type { LlmProvider } from './provider';
+
+function toCamel(snake: string): string {
+  return snake.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+}
+
+/** Deterministic Postgres-type → mock-field-type mapping used by the fake provider. */
+function fieldTypeFor(column: DatabaseColumn): FieldType {
+  if (column.enumValues) return 'enum';
+  if (column.dataType === 'uuid') return 'uuid';
+  if (column.dataType === 'bool') return 'boolean';
+  if (/^(date|timestamp|timestamptz|time|timetz)$/.test(column.dataType)) return 'date';
+  if (/^(int2|int4|int8|numeric|float4|float8|money)$/.test(column.dataType)) return 'number';
+  return 'string';
+}
 
 /**
  * Canned provider for tests and offline development — never touches the
@@ -32,6 +49,40 @@ export class FakeProvider implements LlmProvider {
     return Promise.resolve(
       this.cannedMock(input.description ?? `${input.method} ${input.path}`, 'rest'),
     );
+  }
+
+  /** Maps the schema's first table to a config so the introspection flow is testable offline. */
+  inferFromSchema(input: SchemaGenerationInput): Promise<GeneratedMock> {
+    const table = input.schema.tables[0];
+    if (!table) {
+      return Promise.resolve(this.cannedMock(input.requirement, input.protocol));
+    }
+    const isGraphql = input.protocol === 'graphql';
+    const fields = table.columns.map((column) => ({
+      name: toCamel(column.name),
+      type: fieldTypeFor(column),
+      ...(column.enumValues ? { enumValues: column.enumValues } : {}),
+    }));
+    return Promise.resolve(
+      generatedMockSchema.parse({
+        name: `${table.name} from schema`,
+        description: input.requirement,
+        config: {
+          ...(isGraphql
+            ? { protocol: 'graphql', typeName: this.typeNameFor(table.name) }
+            : { protocol: 'rest' }),
+          resource: table.name.replace(/_/g, '-').toLowerCase(),
+          fields,
+          sampleRecords: [],
+          behavior: { latencyMs: 0, errorRate: 0 },
+        },
+      }),
+    );
+  }
+
+  private typeNameFor(tableName: string): string {
+    const camel = toCamel(tableName.replace(/s$/, ''));
+    return camel.charAt(0).toUpperCase() + camel.slice(1);
   }
 
   private cannedMock(description: string, protocol: keyof typeof PROTOCOL_EXTRAS): GeneratedMock {
