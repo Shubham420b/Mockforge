@@ -9,21 +9,57 @@ export function MocksListPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">Your mocks</h1>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Your mocks</h1>
+          <p className="mt-1 text-sm text-muted">Live, shareable mock APIs from plain English.</p>
+        </div>
         <Link to="/mocks/new" className={buttonPrimaryClass}>
-          + New mock
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          New mock
         </Link>
       </div>
 
-      {isLoading ? <p className="text-slate-400">Loading…</p> : null}
-      {error ? <p className="text-rose-400">Failed to load mocks: {error.message}</p> : null}
+      {isLoading ? <p className="text-muted">Loading…</p> : null}
+      {error ? <p className="text-danger">Failed to load mocks: {error.message}</p> : null}
 
       {mocks && mocks.length === 0 ? (
         <Card>
-          <p className="text-center text-slate-400">
-            No mocks yet. Describe your first endpoint in plain English and get a live URL in
-            seconds.
-          </p>
+          <div className="flex flex-col items-center gap-3 py-8 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-primary-subtle text-primary-strong">
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            </span>
+            <p className="max-w-sm text-sm text-muted">
+              No mocks yet. Describe your first endpoint in plain English and get a live URL in
+              seconds.
+            </p>
+            <Link to="/mocks/new" className={buttonPrimaryClass}>
+              Create your first mock
+            </Link>
+          </div>
         </Card>
       ) : null}
 
@@ -32,26 +68,32 @@ export function MocksListPage() {
           <li key={mock.id}>
             <Link
               to={`/mocks/${mock.id}`}
-              className="block rounded-lg border border-slate-800 bg-slate-900/60 p-4 hover:border-slate-600"
+              className="group flex items-center gap-3 rounded-xl border border-border bg-surface p-4 shadow-[var(--shadow)] transition-all hover:border-border-strong hover:shadow-md"
             >
-              <div className="mb-2 flex items-center gap-3">
-                <span className="font-medium">{mock.name}</span>
-                <ProtocolBadge protocol={mock.protocol} />
-                <EnabledBadge isEnabled={mock.isEnabled} />
-                <span className="ml-auto text-xs text-slate-500">
-                  updated {new Date(mock.updatedAt).toLocaleString()}
-                </span>
-              </div>
+              <span className="font-medium text-foreground">{mock.name}</span>
+              <ProtocolBadge protocol={mock.protocol} />
+              <EnabledBadge isEnabled={mock.isEnabled} />
+              <span className="ml-auto hidden text-xs text-faint sm:inline">
+                updated {new Date(mock.updatedAt).toLocaleDateString()}
+              </span>
+              <svg
+                className="text-faint transition-transform group-hover:translate-x-0.5"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M9 18l6-6-6-6" />
+              </svg>
             </Link>
           </li>
         ))}
       </ul>
-
-      {mocks && mocks.length > 0 ? (
-        <p className="text-xs text-slate-500">
-          Tip: every mock has a public live URL — open one to copy it.
-        </p>
-      ) : null}
     </div>
   );
 }

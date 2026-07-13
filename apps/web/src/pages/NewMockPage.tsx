@@ -116,7 +116,13 @@ export function NewMockPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-bold">New mock</h1>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">New mock</h1>
+        <p className="mt-1 text-sm text-muted">
+          Generate a live mock API from a description, an example, a request/response pair, or your
+          database.
+        </p>
+      </div>
 
       <Card>
         <div className="mb-4 flex gap-2">
@@ -125,8 +131,10 @@ export function NewMockPage() {
               key={option}
               type="button"
               onClick={() => setMode(option)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium ${
-                mode === option ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                mode === option
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'text-muted hover:bg-surface-2 hover:text-foreground'
               }`}
             >
               {MODE_LABELS[option]}
@@ -143,10 +151,10 @@ export function NewMockPage() {
                   key={option}
                   type="button"
                   onClick={() => setProtocol(option)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide ${
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
                     protocol === option
-                      ? 'border-indigo-500 bg-indigo-950 text-indigo-300'
-                      : 'border-slate-700 text-slate-400 hover:text-slate-200'
+                      ? 'border-primary bg-primary-subtle text-primary-strong'
+                      : 'border-border text-muted hover:bg-surface-2 hover:text-foreground'
                   }`}
                 >
                   {option}
@@ -241,7 +249,7 @@ export function NewMockPage() {
                 value={connectionString}
                 onChange={(event) => setConnectionString(event.target.value)}
               />
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-faint">
                 Read-only — used once to introspect the schema, never stored.
               </p>
             </div>

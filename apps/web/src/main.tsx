@@ -5,6 +5,7 @@ import { BrowserRouter } from 'react-router';
 
 import App from './App';
 import { AuthProvider } from './lib/auth';
+import { ThemeProvider } from './lib/theme';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -20,12 +21,14 @@ if (!rootElement) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
-      </AuthProvider>
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </AuthProvider>
+      </QueryClientProvider>
+    </ThemeProvider>
   </StrictMode>,
 );

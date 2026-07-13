@@ -41,9 +41,9 @@ export function MockDetailPage() {
   const [configError, setConfigError] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState<string | null>(null);
 
-  if (isLoading) return <p className="text-slate-400">Loading…</p>;
+  if (isLoading) return <p className="text-muted">Loading…</p>;
   if (error || !mock) {
-    return <p className="text-rose-400">Failed to load mock: {error?.message ?? 'not found'}</p>;
+    return <p className="text-danger">Failed to load mock: {error?.message ?? 'not found'}</p>;
   }
 
   const behaviorValues = behavior ?? behaviorFromMock(mock);
@@ -97,7 +97,7 @@ export function MockDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <h1 className="text-xl font-bold">{mock.name}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{mock.name}</h1>
         <ProtocolBadge protocol={mock.protocol} />
         <EnabledBadge isEnabled={mock.isEnabled} />
         <button
@@ -121,26 +121,26 @@ export function MockDetailPage() {
           }
         />
         {mock.config.protocol === 'graphql' ? (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-faint">
             POST queries and mutations to this endpoint, or{' '}
             <a
               href={liveGraphqlUrl(mock.publicId)}
               target="_blank"
               rel="noreferrer"
-              className="text-indigo-400 hover:text-indigo-300"
+              className="font-medium text-primary-strong hover:underline"
             >
               open GraphiQL
             </a>{' '}
             to explore the schema interactively. Mutations persist for this mock.
           </p>
         ) : mock.config.protocol === 'websocket' ? (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-faint">
             Connect any WebSocket client to receive a generated event every{' '}
             {mock.config.stream.intervalMs}ms. Try it:{' '}
-            <code className="text-slate-400">npx wscat -c {liveWebsocketUrl(mock.publicId)}</code>
+            <code className="text-muted">npx wscat -c {liveWebsocketUrl(mock.publicId)}</code>
           </p>
         ) : (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-faint">
             Full CRUD is live: GET (with ?limit, ?offset, ?sort, ?field=value), POST, and
             GET/PUT/PATCH/DELETE with /:id. Writes persist for this mock.
           </p>
@@ -162,7 +162,7 @@ export function MockDetailPage() {
           >
             {updateMock.isPending ? 'Saving…' : 'Save behaviour'}
           </button>
-          {statusNote ? <span className="text-sm text-emerald-400">{statusNote}</span> : null}
+          {statusNote ? <span className="text-sm text-success">{statusNote}</span> : null}
         </div>
         <ErrorText>{updateMock.error?.message}</ErrorText>
       </Card>

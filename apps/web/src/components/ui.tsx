@@ -1,23 +1,27 @@
 import type { ReactNode } from 'react';
 
-/** Small shared style vocabulary so pages stay visually consistent. */
-export const inputClass =
-  'w-full rounded-md border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder-slate-500 focus:border-indigo-500 focus:outline-none';
+/**
+ * Shared style vocabulary. Everything is expressed in semantic tokens
+ * (bg-surface, text-muted, border-border, …) defined in index.css, so the
+ * whole UI re-themes light/dark by swapping those variables.
+ */
 
-export const buttonPrimaryClass =
-  'rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50';
+const focusRing =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0';
 
-export const buttonSecondaryClass =
-  'rounded-md border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50';
+export const inputClass = `w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder-faint transition-colors focus:border-primary ${focusRing}`;
 
-export const buttonDangerClass =
-  'rounded-md border border-rose-800 px-4 py-2 text-sm font-medium text-rose-400 hover:bg-rose-950 disabled:cursor-not-allowed disabled:opacity-50';
+export const buttonPrimaryClass = `inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
+
+export const buttonSecondaryClass = `inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-2 hover:border-border-strong disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
+
+export const buttonDangerClass = `inline-flex items-center justify-center gap-2 rounded-lg border border-danger-subtle px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger-subtle disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
 
 export function Card({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-900/60 p-5">
+    <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow)] transition-colors sm:p-6">
       {title ? (
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-slate-400">
+        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
           {title}
         </h2>
       ) : null}
@@ -27,17 +31,26 @@ export function Card({ title, children }: { title?: string; children: ReactNode 
 }
 
 export function FieldLabel({ children }: { children: ReactNode }) {
-  return <label className="mb-1 block text-sm font-medium text-slate-300">{children}</label>;
+  return <label className="mb-1.5 block text-sm font-medium text-muted">{children}</label>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
   if (!children) return null;
-  return <p className="mt-2 text-sm text-rose-400">{children}</p>;
+  return <p className="mt-2 text-sm text-danger">{children}</p>;
 }
 
+const PROTOCOL_STYLES: Record<string, string> = {
+  rest: 'bg-primary-subtle text-primary-strong',
+  graphql: 'bg-primary-subtle text-primary-strong',
+  websocket: 'bg-primary-subtle text-primary-strong',
+};
+
 export function ProtocolBadge({ protocol }: { protocol: string }) {
+  const style = PROTOCOL_STYLES[protocol] ?? 'bg-surface-2 text-muted';
   return (
-    <span className="rounded bg-indigo-950 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-indigo-300">
+    <span
+      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${style}`}
+    >
       {protocol}
     </span>
   );
@@ -46,10 +59,14 @@ export function ProtocolBadge({ protocol }: { protocol: string }) {
 export function EnabledBadge({ isEnabled }: { isEnabled: boolean }) {
   return (
     <span
-      className={`rounded px-2 py-0.5 text-xs font-semibold ${
-        isEnabled ? 'bg-emerald-950 text-emerald-300' : 'bg-slate-800 text-slate-400'
+      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+        isEnabled ? 'bg-success-subtle text-success' : 'bg-surface-2 text-faint'
       }`}
     >
+      <span
+        className={`size-1.5 rounded-full ${isEnabled ? 'bg-success' : 'bg-faint'}`}
+        aria-hidden="true"
+      />
       {isEnabled ? 'enabled' : 'disabled'}
     </span>
   );
