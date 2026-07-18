@@ -1,15 +1,21 @@
 import { mockConfigSchema } from '@mockforge/shared';
-import type { MockDetail } from '@mockforge/shared';
+import type { MockConfig } from '@mockforge/shared';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { BehaviorFields, behaviorValuesFrom, toBehaviorConfig } from '../components/BehaviorFields';
 import type { BehaviorValues } from '../components/BehaviorFields';
 import { ConfigPreview } from '../components/ConfigPreview';
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  RefreshIcon,
+  TrashIcon,
+} from '../components/icons';
 import { LiveUrl } from '../components/LiveUrl';
 import {
   buttonDangerClass,
-  buttonPrimaryClass,
   buttonSecondaryClass,
   Card,
   EnabledBadge,
@@ -20,11 +26,10 @@ import {
 import { useDeleteMock, useMock, useResetMockState, useUpdateMock } from '../hooks/useMocks';
 import { liveGraphqlUrl, liveMockUrl, liveWebsocketUrl } from '../lib/api';
 
-function behaviorFromMock(mock: MockDetail): BehaviorValues {
-  return {
-    ...behaviorValuesFrom(mock.config.behavior),
-    recordCount: mock.config.recordCount ?? '',
-  };
+function liveUrlFor(config: MockConfig, publicId: string): string {
+  if (config.protocol === 'graphql') return liveGraphqlUrl(publicId);
+  if (config.protocol === 'websocket') return liveWebsocketUrl(publicId);
+  return liveMockUrl(publicId, config.resource);
 }
 
 export function MockDetailPage() {
@@ -37,41 +42,44 @@ export function MockDetailPage() {
   const resetState = useResetMockState(id);
 
   const [behavior, setBehavior] = useState<BehaviorValues | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [configJson, setConfigJson] = useState<string | null>(null);
   const [configError, setConfigError] = useState<string | null>(null);
-  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   if (isLoading) return <p className="text-muted">Loading…</p>;
-  if (error || !mock) {
-    return <p className="text-danger">Failed to load mock: {error?.message ?? 'not found'}</p>;
-  }
+  if (error || !mock) return <p className="text-danger">Failed to load this mock.</p>;
 
-  const behaviorValues = behavior ?? behaviorFromMock(mock);
+  const config = mock.config;
+  const behaviorValues: BehaviorValues = behavior ?? {
+    ...behaviorValuesFrom(config.behavior),
+    recordCount: config.recordCount ?? '',
+  };
 
-  const saveBehavior = async () => {
-    setStatusNote(null);
+  const flashNote = (message: string) => {
+    setNote(message);
+    setTimeout(() => setNote(null), 2500);
+  };
+
+  const saveBehaviour = async () => {
     await updateMock.mutateAsync({
       config: {
-        ...mock.config,
+        ...config,
         recordCount: behaviorValues.recordCount === '' ? undefined : behaviorValues.recordCount,
         behavior: toBehaviorConfig(behaviorValues),
       },
     });
     setBehavior(null);
-    setStatusNote('Behaviour saved — runtime state was re-seeded.');
-  };
-
-  const toggleEnabled = async () => {
-    setStatusNote(null);
-    await updateMock.mutateAsync({ isEnabled: !mock.isEnabled });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2500);
   };
 
   const saveConfigJson = async () => {
-    if (configJson === null) return;
-    setConfigError(null);
+    const text = configJson ?? JSON.stringify(config, null, 2);
     let parsed: unknown;
     try {
-      parsed = JSON.parse(configJson);
+      parsed = JSON.parse(text);
     } catch {
       setConfigError('Not valid JSON');
       return;
@@ -79,13 +87,15 @@ export function MockDetailPage() {
     const result = mockConfigSchema.safeParse(parsed);
     if (!result.success) {
       setConfigError(
-        result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '),
+        result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '),
       );
       return;
     }
+    setConfigError(null);
     await updateMock.mutateAsync({ config: result.data });
     setConfigJson(null);
-    setStatusNote('Config saved — runtime state was re-seeded.');
+    setAdvancedOpen(false);
+    flashNote('Config saved — runtime state re-seeded.');
   };
 
   const removeMock = async () => {
@@ -95,148 +105,161 @@ export function MockDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center gap-3">
+    <div>
+      <button
+        type="button"
+        onClick={() => void navigate('/')}
+        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
+      >
+        <ChevronLeftIcon size={15} />
+        Your mocks
+      </button>
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold tracking-tight">{mock.name}</h1>
-        <ProtocolBadge protocol={mock.protocol} />
+        <ProtocolBadge protocol={config.protocol} />
         <EnabledBadge isEnabled={mock.isEnabled} />
+        <span className="flex-1" />
         <button
           type="button"
-          onClick={() => void toggleEnabled().catch(() => undefined)}
+          onClick={() => updateMock.mutate({ isEnabled: !mock.isEnabled })}
           disabled={updateMock.isPending}
-          className={`${buttonSecondaryClass} ml-auto`}
+          className={buttonSecondaryClass}
         >
           {mock.isEnabled ? 'Disable' : 'Enable'}
         </button>
       </div>
 
-      <Card title="Live URL">
-        <LiveUrl
-          url={
-            mock.config.protocol === 'graphql'
-              ? liveGraphqlUrl(mock.publicId)
-              : mock.config.protocol === 'websocket'
-                ? liveWebsocketUrl(mock.publicId)
-                : liveMockUrl(mock.publicId, mock.config.resource)
-          }
-        />
-        {mock.config.protocol === 'graphql' ? (
-          <p className="mt-3 text-xs text-faint">
-            POST queries and mutations to this endpoint, or{' '}
-            <a
-              href={liveGraphqlUrl(mock.publicId)}
-              target="_blank"
-              rel="noreferrer"
-              className="font-medium text-primary-strong hover:underline"
+      <div className="flex flex-col gap-4">
+        <Card title="Live URL">
+          <LiveUrl url={liveUrlFor(config, mock.publicId)} />
+          <ProtocolHint config={config} publicId={mock.publicId} />
+        </Card>
+
+        <Card title="Behaviour">
+          <BehaviorFields
+            values={behaviorValues}
+            onChange={setBehavior}
+            protocol={config.protocol}
+          />
+          <div className="mt-[18px] flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void saveBehaviour().catch(() => undefined)}
+              disabled={updateMock.isPending}
+              className={buttonSecondaryClass}
             >
-              open GraphiQL
-            </a>{' '}
-            to explore the schema interactively. Mutations persist for this mock.
-          </p>
-        ) : mock.config.protocol === 'websocket' ? (
-          <p className="mt-3 text-xs text-faint">
-            Connect any WebSocket client to receive a generated event every{' '}
-            {mock.config.stream.intervalMs}ms. Try it:{' '}
-            <code className="text-muted">npx wscat -c {liveWebsocketUrl(mock.publicId)}</code>
-          </p>
-        ) : (
-          <p className="mt-3 text-xs text-faint">
-            Full CRUD is live: GET (with ?limit, ?offset, ?sort, ?field=value), POST, and
-            GET/PUT/PATCH/DELETE with /:id. Writes persist for this mock.
-          </p>
-        )}
-      </Card>
+              Save behaviour
+            </button>
+            {saved ? (
+              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
+                <CheckIcon size={15} />
+                Saved
+              </span>
+            ) : null}
+          </div>
+        </Card>
 
-      <Card title="Behaviour">
-        <BehaviorFields
-          values={behaviorValues}
-          onChange={setBehavior}
-          protocol={mock.config.protocol}
-        />
-        <div className="mt-4 flex items-center gap-3">
+        <ConfigPreview config={config} />
+
+        <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow)] sm:p-[22px]">
           <button
             type="button"
-            onClick={() => void saveBehavior().catch(() => undefined)}
-            disabled={updateMock.isPending || behavior === null}
-            className={buttonPrimaryClass}
+            onClick={() => setAdvancedOpen((open) => !open)}
+            className="flex w-full items-center gap-2 bg-transparent p-0 text-xs font-semibold uppercase tracking-[0.08em] text-faint"
           >
-            {updateMock.isPending ? 'Saving…' : 'Save behaviour'}
-          </button>
-          {statusNote ? <span className="text-sm text-success">{statusNote}</span> : null}
-        </div>
-        <ErrorText>{updateMock.error?.message}</ErrorText>
-      </Card>
-
-      <ConfigPreview config={mock.config} />
-
-      <Card title="Advanced — edit config as JSON">
-        {configJson === null ? (
-          <button
-            type="button"
-            onClick={() => setConfigJson(JSON.stringify(mock.config, null, 2))}
-            className={buttonSecondaryClass}
-          >
-            Open editor
-          </button>
-        ) : (
-          <div className="space-y-3">
-            <textarea
-              rows={16}
-              className={`${inputClass} font-mono text-xs`}
-              value={configJson}
-              onChange={(event) => setConfigJson(event.target.value)}
+            <ChevronRightIcon
+              size={14}
+              className="transition-transform"
+              style={{ transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}
             />
-            <div className="flex gap-3">
+            Advanced — edit config as JSON
+          </button>
+          {advancedOpen ? (
+            <div className="mt-4">
+              <textarea
+                className={`${inputClass} min-h-[180px] resize-y font-mono text-[12.5px] leading-[1.65]`}
+                value={configJson ?? JSON.stringify(config, null, 2)}
+                onChange={(e) => setConfigJson(e.target.value)}
+              />
               <button
                 type="button"
                 onClick={() => void saveConfigJson().catch(() => undefined)}
                 disabled={updateMock.isPending}
-                className={buttonPrimaryClass}
+                className={`${buttonSecondaryClass} mt-3`}
               >
-                Validate & save
+                Validate &amp; save
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setConfigJson(null);
-                  setConfigError(null);
-                }}
-                className={buttonSecondaryClass}
-              >
-                Cancel
-              </button>
+              <ErrorText>{configError}</ErrorText>
             </div>
-            <ErrorText>{configError}</ErrorText>
-          </div>
-        )}
-      </Card>
+          ) : null}
+        </section>
 
-      <Card title="Danger zone">
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setStatusNote(null);
-              void resetState
-                .mutateAsync()
-                .then(() => setStatusNote('State reset — next request re-seeds the data.'))
-                .catch(() => undefined);
-            }}
-            disabled={resetState.isPending}
-            className={buttonSecondaryClass}
-          >
-            Reset state
-          </button>
-          <button
-            type="button"
-            onClick={() => void removeMock().catch(() => undefined)}
-            disabled={deleteMock.isPending}
-            className={buttonDangerClass}
-          >
-            Delete mock
-          </button>
-        </div>
-      </Card>
+        <section className="rounded-2xl border border-danger-subtle bg-surface p-5 shadow-[var(--shadow)] sm:p-[22px]">
+          <h2 className="mb-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-danger">
+            Danger zone
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() =>
+                resetState.mutate(undefined, {
+                  onSuccess: () => flashNote('State reset — next request re-seeds the data.'),
+                })
+              }
+              disabled={resetState.isPending}
+              className={buttonSecondaryClass}
+            >
+              <RefreshIcon size={15} />
+              Reset state
+            </button>
+            <button
+              type="button"
+              onClick={() => void removeMock().catch(() => undefined)}
+              disabled={deleteMock.isPending}
+              className={buttonDangerClass}
+            >
+              <TrashIcon size={15} />
+              Delete mock
+            </button>
+            {note ? <span className="text-[13px] font-medium text-success">{note}</span> : null}
+          </div>
+        </section>
+      </div>
     </div>
+  );
+}
+
+function ProtocolHint({ config, publicId }: { config: MockConfig; publicId: string }) {
+  const base = 'mt-2.5 text-[12.5px] text-faint';
+  if (config.protocol === 'graphql') {
+    return (
+      <p className={base}>
+        POST queries/mutations here, or open the interactive{' '}
+        <a
+          href={liveGraphqlUrl(publicId)}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-primary-strong hover:underline"
+        >
+          GraphiQL explorer
+        </a>
+        .
+      </p>
+    );
+  }
+  if (config.protocol === 'websocket') {
+    return (
+      <p className={base}>
+        Connect with{' '}
+        <code className="font-mono text-muted">wscat -c {liveWebsocketUrl(publicId)}</code>
+      </p>
+    );
+  }
+  return (
+    <p className={base}>
+      Supports GET, POST, PUT, PATCH, DELETE. Append <code className="font-mono">/:id</code> for a
+      single record.
+    </p>
   );
 }

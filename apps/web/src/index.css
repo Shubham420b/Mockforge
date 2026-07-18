@@ -1,13 +1,13 @@
 @import 'tailwindcss';
 
-/* Class-based dark mode (toggled on <html>) rather than prefers-color-scheme. */
+/* Class-based dark mode (.dark on <html>); dark is the default. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Semantic design tokens. Every component references these (bg-surface,
- * text-muted, border-border, …) instead of raw palette colors, so the whole
- * app re-themes by swapping the variables below. Contrast for each text token
- * is kept AA-readable against its intended surface in both themes.
+ * MockForge violet theme — semantic design tokens (per the handoff's per-theme
+ * table). Every component reads these via Tailwind utilities (bg-surface,
+ * text-muted, border-border, …); no component hardcodes a hex, so the whole UI
+ * re-themes by swapping the variables below.
  */
 :root {
   --background: #f7f7f8;
@@ -26,10 +26,10 @@
   --success: #15803d;
   --success-subtle: #dcfce7;
   --danger: #dc2626;
-  --danger-strong: #b91c1c;
   --danger-subtle: #fee2e2;
   --ring: rgba(124, 58, 237, 0.35);
-  --shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 1px 3px rgba(24, 24, 27, 0.05);
+  --shadow: 0 1px 2px rgba(24, 24, 27, 0.06), 0 1px 3px rgba(24, 24, 27, 0.08);
+  --shadow-lift: 0 6px 20px rgba(24, 24, 27, 0.12);
   --glow: transparent;
 }
 
@@ -50,11 +50,11 @@
   --success: #4ade80;
   --success-subtle: #0f2a1a;
   --danger: #f87171;
-  --danger-strong: #fca5a5;
   --danger-subtle: #2b1618;
   --ring: rgba(139, 92, 246, 0.5);
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
-  --glow: rgba(139, 92, 246, 0.1);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lift: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --glow: rgba(139, 92, 246, 0.11);
 }
 
 @theme inline {
@@ -74,9 +74,10 @@
   --color-success: var(--success);
   --color-success-subtle: var(--success-subtle);
   --color-danger: var(--danger);
-  --color-danger-strong: var(--danger-strong);
   --color-danger-subtle: var(--danger-subtle);
   --color-ring: var(--ring);
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 @layer base {
@@ -89,41 +90,46 @@
     min-height: 100vh;
     background-color: var(--background);
     color: var(--foreground);
-    font-family:
-      'Inter',
-      ui-sans-serif,
-      system-ui,
-      -apple-system,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
-    /* Soft accent glow behind the page — the "premium" touch, invisible in light. */
-    background-image: radial-gradient(48rem 48rem at 50% -12%, var(--glow), transparent 70%);
+    /* Subtle violet radial glow at the top of the page — dark mode only. */
+    background-image: radial-gradient(46rem 30rem at 50% -6%, var(--glow), transparent 72%);
     background-attachment: fixed;
     background-repeat: no-repeat;
   }
 
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
   ::selection {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--primary-subtle);
   }
 }
 
-/* Refined scrollbars so dark surfaces don't get bright default tracks. */
 @layer base {
   * {
     scrollbar-color: var(--border-strong) transparent;
   }
   *::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
   }
   *::-webkit-scrollbar-thumb {
     background: var(--border-strong);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: content-box;
+  }
+}
+
+/* Accent spinner for the generate loading state. */
+@keyframes mf-spin {
+  to {
+    transform: rotate(360deg);
   }
 }

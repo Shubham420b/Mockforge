@@ -1,37 +1,54 @@
 import type { ReactNode } from 'react';
 
+import { Logo } from './icons';
+
+export { Logo };
+
 /**
- * Shared style vocabulary. Everything is expressed in semantic tokens
- * (bg-surface, text-muted, border-border, …) defined in index.css, so the
- * whole UI re-themes light/dark by swapping those variables.
+ * Shared style vocabulary (violet theme). Everything is a semantic token
+ * (bg-surface, text-muted, border-border, …) defined in index.css, so the UI
+ * re-themes light/dark by swapping variables. Controls are 8px (`rounded-lg`),
+ * cards 16px (`rounded-2xl`); the primary action is a FILLED accent button.
  */
 
-const focusRing =
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-0';
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-export const inputClass = `w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder-faint transition-colors focus:border-primary ${focusRing}`;
+const buttonBase = `inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-[background,transform,border-color,color] duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
 
-export const buttonPrimaryClass = `inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition-all hover:bg-primary-hover active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
+/** Primary = filled violet accent. */
+export const buttonPrimaryClass = `${buttonBase} bg-primary px-4 py-2 text-primary-foreground shadow-[var(--shadow)] hover:bg-primary-hover`;
 
-export const buttonSecondaryClass = `inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-2 hover:border-border-strong disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
+/** Secondary = surface with a hairline border. */
+export const buttonSecondaryClass = `${buttonBase} border border-border bg-surface px-3.5 py-2 text-foreground hover:bg-surface-2 hover:border-border-strong`;
 
-export const buttonDangerClass = `inline-flex items-center justify-center gap-2 rounded-lg border border-danger-subtle px-4 py-2 text-sm font-medium text-danger transition-colors hover:bg-danger-subtle disabled:pointer-events-none disabled:opacity-50 ${focusRing}`;
+/** Ghost = transparent; used for Discard, Log out, back links. */
+export const buttonGhostClass = `${buttonBase} bg-transparent px-3 py-2 text-muted hover:bg-surface-2 hover:text-foreground`;
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+/** Destructive = transparent → danger-tinted on hover. */
+export const buttonDangerClass = `${buttonBase} border border-danger-subtle bg-transparent px-3.5 py-2 text-danger hover:bg-danger-subtle`;
+
+export const inputClass = `w-full rounded-lg border border-border bg-surface-2 px-3 py-2 text-sm text-foreground placeholder-faint transition-colors focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-ring`;
+
+export function Card({ title, children }: { title?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow)] transition-colors sm:p-6">
-      {title ? (
-        <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
-          {title}
-        </h2>
-      ) : null}
+    <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow)] sm:p-[22px]">
+      {title ? <CardTitle>{title}</CardTitle> : null}
       {children}
     </section>
   );
 }
 
+/** The small uppercase, wide-tracked section label used at the top of cards. */
+export function CardTitle({ children }: { children: ReactNode }) {
+  return (
+    <h2 className="mb-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-faint">
+      {children}
+    </h2>
+  );
+}
+
 export function FieldLabel({ children }: { children: ReactNode }) {
-  return <label className="mb-1.5 block text-sm font-medium text-muted">{children}</label>;
+  return <label className="mb-1.5 block text-[13px] font-medium text-muted">{children}</label>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {
@@ -39,18 +56,9 @@ export function ErrorText({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-sm text-danger">{children}</p>;
 }
 
-const PROTOCOL_STYLES: Record<string, string> = {
-  rest: 'bg-primary-subtle text-primary-strong',
-  graphql: 'bg-primary-subtle text-primary-strong',
-  websocket: 'bg-primary-subtle text-primary-strong',
-};
-
 export function ProtocolBadge({ protocol }: { protocol: string }) {
-  const style = PROTOCOL_STYLES[protocol] ?? 'bg-surface-2 text-muted';
   return (
-    <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${style}`}
-    >
+    <span className="inline-flex items-center rounded-md bg-primary-subtle px-[7px] py-[3px] text-[11px] font-semibold uppercase tracking-[0.04em] text-primary-strong">
       {protocol}
     </span>
   );
@@ -59,7 +67,7 @@ export function ProtocolBadge({ protocol }: { protocol: string }) {
 export function EnabledBadge({ isEnabled }: { isEnabled: boolean }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-xs font-medium ${
         isEnabled ? 'bg-success-subtle text-success' : 'bg-surface-2 text-faint'
       }`}
     >
@@ -67,7 +75,7 @@ export function EnabledBadge({ isEnabled }: { isEnabled: boolean }) {
         className={`size-1.5 rounded-full ${isEnabled ? 'bg-success' : 'bg-faint'}`}
         aria-hidden="true"
       />
-      {isEnabled ? 'enabled' : 'disabled'}
+      {isEnabled ? 'Enabled' : 'Disabled'}
     </span>
   );
 }

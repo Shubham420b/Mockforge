@@ -2,12 +2,11 @@ import type { GeneratedMock, HttpMethod, MockProtocol } from '@mockforge/shared'
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
-import { BehaviorFields, behaviorValuesFrom, toBehaviorConfig } from '../components/BehaviorFields';
-import type { BehaviorValues } from '../components/BehaviorFields';
 import { ConfigPreview } from '../components/ConfigPreview';
+import { ChevronLeftIcon, SparkleIcon } from '../components/icons';
 import {
+  buttonGhostClass,
   buttonPrimaryClass,
-  buttonSecondaryClass,
   Card,
   ErrorText,
   FieldLabel,
@@ -21,141 +20,157 @@ import {
 } from '../hooks/useGeneration';
 import { useCreateMock } from '../hooks/useMocks';
 
-type CreationMode = 'describe' | 'example' | 'pair' | 'database';
+type Tab = 'describe' | 'paste' | 'pair' | 'database';
 
-const MODE_LABELS: Record<CreationMode, string> = {
-  describe: 'Describe in English',
-  example: 'Paste example response',
-  pair: 'Request/response pair',
-  database: 'From database',
-};
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'describe', label: 'Describe in English' },
+  { id: 'paste', label: 'Paste example response' },
+  { id: 'pair', label: 'Request/response pair' },
+  { id: 'database', label: 'From database' },
+];
 
 const HTTP_METHODS: HttpMethod[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
+const monoInput = `${inputClass} font-mono`;
 
-const EXAMPLE_PLACEHOLDER = `{
-  "id": 42,
-  "status": "shipped",
-  "customer": { "name": "Alice Smith" }
-}`;
+function tabClass(active: boolean): string {
+  return `rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
+    active
+      ? 'bg-primary text-primary-foreground'
+      : 'bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
+  }`;
+}
+
+function protocolClass(active: boolean): string {
+  return `rounded-lg border px-4 py-2 text-[13px] font-semibold tracking-[0.02em] uppercase transition-colors ${
+    active
+      ? 'border-primary bg-primary-subtle text-primary-strong'
+      : 'border-border bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
+  }`;
+}
 
 export function NewMockPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<CreationMode>('describe');
+  const [tab, setTab] = useState<Tab>('describe');
   const [protocol, setProtocol] = useState<MockProtocol>('rest');
+
   const [description, setDescription] = useState('');
   const [exampleJson, setExampleJson] = useState('');
+  const [pasteContext, setPasteContext] = useState('');
   const [pairMethod, setPairMethod] = useState<HttpMethod>('GET');
-  const [pairPath, setPairPath] = useState('');
+  const [pairPath, setPairPath] = useState('/users/:id');
   const [pairStatus, setPairStatus] = useState(200);
   const [pairRequestJson, setPairRequestJson] = useState('');
   const [pairResponseJson, setPairResponseJson] = useState('');
+  const [pairContext, setPairContext] = useState('');
   const [connectionString, setConnectionString] = useState('');
   const [requirement, setRequirement] = useState('');
+
   const [draft, setDraft] = useState<GeneratedMock | null>(null);
   const [name, setName] = useState('');
-  const [behavior, setBehavior] = useState<BehaviorValues>({
-    latencyMs: 0,
-    errorRatePercent: 0,
-    recordCount: '',
-    rateLimitMaxRequests: '',
-    rateLimitWindowSeconds: '',
-  });
 
   const describe = useDescribeMock();
   const infer = useInferFromExample();
-  const inferPair = useInferFromPair();
-  const fromDatabase = useGenerateFromDatabase();
-  const createMock = useCreateMock();
+  const pair = useInferFromPair();
+  const fromDb = useGenerateFromDatabase();
+  const create = useCreateMock();
   const generation =
-    mode === 'describe'
-      ? describe
-      : mode === 'example'
-        ? infer
-        : mode === 'pair'
-          ? inferPair
-          : fromDatabase;
+    tab === 'describe' ? describe : tab === 'paste' ? infer : tab === 'pair' ? pair : fromDb;
 
-  const optionalDescription = description.trim() === '' ? undefined : description;
+  // WebSocket-from-database isn't supported by the generator yet, so the DB tab
+  // only offers REST and GraphQL (both map cleanly from a schema).
+  const availableProtocols: MockProtocol[] =
+    tab === 'database' ? ['rest', 'graphql'] : ['rest', 'graphql', 'websocket'];
+  const showProtocol = tab === 'describe' || tab === 'database';
+
+  const chooseTab = (next: Tab) => {
+    setTab(next);
+    setDraft(null);
+    if (next === 'database' && protocol === 'websocket') setProtocol('rest');
+  };
+  const chooseProtocol = (next: MockProtocol) => {
+    setProtocol(next);
+    setDraft(null);
+  };
 
   const generate = async () => {
-    const generated =
-      mode === 'describe'
-        ? await describe.mutateAsync({ protocol, description })
-        : mode === 'example'
-          ? await infer.mutateAsync({ exampleJson, description: optionalDescription })
-          : mode === 'pair'
-            ? await inferPair.mutateAsync({
-                method: pairMethod,
-                path: pairPath,
-                requestJson: pairRequestJson.trim() === '' ? undefined : pairRequestJson,
-                responseStatus: pairStatus,
-                responseJson: pairResponseJson,
-                description: optionalDescription,
-              })
-            : await fromDatabase.mutateAsync({ connectionString, requirement, protocol });
-    setDraft(generated);
-    setName(generated.name);
-    setBehavior({
-      ...behaviorValuesFrom(generated.config.behavior),
-      recordCount: generated.config.recordCount ?? '',
-    });
+    let result: GeneratedMock;
+    if (tab === 'describe') {
+      result = await describe.mutateAsync({ protocol, description });
+    } else if (tab === 'paste') {
+      result = await infer.mutateAsync({
+        exampleJson,
+        description: pasteContext.trim() || undefined,
+      });
+    } else if (tab === 'pair') {
+      result = await pair.mutateAsync({
+        method: pairMethod,
+        path: pairPath,
+        requestJson: pairRequestJson.trim() || undefined,
+        responseStatus: pairStatus,
+        responseJson: pairResponseJson,
+        description: pairContext.trim() || undefined,
+      });
+    } else {
+      result = await fromDb.mutateAsync({ connectionString, requirement, protocol });
+    }
+    setDraft(result);
+    setName(result.name);
   };
 
   const save = async () => {
     if (!draft) return;
-    const mock = await createMock.mutateAsync({
-      name,
-      config: {
-        ...draft.config,
-        recordCount: behavior.recordCount === '' ? undefined : behavior.recordCount,
-        behavior: toBehaviorConfig(behavior),
-      },
-    });
+    const mock = await create.mutateAsync({ name, config: draft.config });
     void navigate(`/mocks/${mock.id}`);
   };
 
+  const canGenerate =
+    tab === 'describe'
+      ? description.trim() !== ''
+      : tab === 'paste'
+        ? exampleJson.trim() !== ''
+        : tab === 'pair'
+          ? pairPath.trim() !== '' && pairResponseJson.trim() !== ''
+          : connectionString.trim() !== '' && requirement.trim() !== '';
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">New mock</h1>
-        <p className="mt-1 text-sm text-muted">
-          Generate a live mock API from a description, an example, a request/response pair, or your
-          database.
-        </p>
-      </div>
+    <div>
+      <button
+        type="button"
+        onClick={() => void navigate('/')}
+        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
+      >
+        <ChevronLeftIcon size={15} />
+        Your mocks
+      </button>
+      <h1 className="text-2xl font-bold tracking-tight">New mock</h1>
+      <p className="mb-6 mt-1 text-sm text-muted">
+        Describe what you need — MockForge builds a live API.
+      </p>
 
       <Card>
-        <div className="mb-4 flex gap-2">
-          {(['describe', 'example', 'pair', 'database'] as const).map((option) => (
+        <div className="mb-[22px] flex flex-wrap gap-1.5 border-b border-border pb-5">
+          {TABS.map((option) => (
             <button
-              key={option}
+              key={option.id}
               type="button"
-              onClick={() => setMode(option)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === option
-                  ? 'bg-primary text-primary-foreground shadow-sm'
-                  : 'text-muted hover:bg-surface-2 hover:text-foreground'
-              }`}
+              onClick={() => chooseTab(option.id)}
+              className={tabClass(tab === option.id)}
             >
-              {MODE_LABELS[option]}
+              {option.label}
             </button>
           ))}
         </div>
 
-        {mode === 'describe' || mode === 'database' ? (
-          <div className="mb-4">
+        {showProtocol ? (
+          <div className="mb-5">
             <FieldLabel>Protocol</FieldLabel>
-            <div className="flex gap-2">
-              {(['rest', 'graphql', 'websocket'] as const).map((option) => (
+            <div className="flex flex-wrap gap-2">
+              {availableProtocols.map((option) => (
                 <button
                   key={option}
                   type="button"
-                  onClick={() => setProtocol(option)}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold uppercase tracking-wide transition-colors ${
-                    protocol === option
-                      ? 'border-primary bg-primary-subtle text-primary-strong'
-                      : 'border-border text-muted hover:bg-surface-2 hover:text-foreground'
-                  }`}
+                  onClick={() => chooseProtocol(option)}
+                  className={protocolClass(protocol === option)}
                 >
                   {option}
                 </button>
@@ -164,185 +179,195 @@ export function NewMockPage() {
           </div>
         ) : null}
 
-        {mode === 'example' ? (
-          <div className="mb-4">
-            <FieldLabel>Example JSON response</FieldLabel>
+        {tab === 'describe' ? (
+          <div className="mb-5">
+            <FieldLabel>Description</FieldLabel>
             <textarea
-              rows={7}
-              className={`${inputClass} font-mono`}
-              placeholder={EXAMPLE_PLACEHOLDER}
-              value={exampleJson}
-              onChange={(event) => setExampleJson(event.target.value)}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className={`${inputClass} min-h-[110px] resize-y leading-relaxed`}
+              placeholder="e.g. A REST API for a team task manager. Each task has a title, status (todo, doing, done), a due date, and an assignee with a name and email."
             />
           </div>
         ) : null}
 
-        {mode === 'pair' ? (
+        {tab === 'paste' ? (
           <>
-            <div className="mb-4 flex gap-3">
-              <div>
+            <div className="mb-4">
+              <FieldLabel>Example response (JSON)</FieldLabel>
+              <textarea
+                value={exampleJson}
+                onChange={(e) => setExampleJson(e.target.value)}
+                className={`${monoInput} min-h-[140px] resize-y text-[13px] leading-relaxed`}
+                placeholder='[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]'
+              />
+            </div>
+            <ContextField
+              value={pasteContext}
+              onChange={setPasteContext}
+              placeholder="e.g. This is a single order from our billing API."
+            />
+          </>
+        ) : null}
+
+        {tab === 'pair' ? (
+          <>
+            <div className="mb-4 flex flex-wrap gap-3">
+              <div className="w-[120px]">
                 <FieldLabel>Method</FieldLabel>
                 <select
                   className={inputClass}
                   value={pairMethod}
-                  onChange={(event) => setPairMethod(event.target.value as HttpMethod)}
+                  onChange={(e) => setPairMethod(e.target.value as HttpMethod)}
                 >
-                  {HTTP_METHODS.map((method) => (
-                    <option key={method} value={method}>
-                      {method}
-                    </option>
+                  {HTTP_METHODS.map((m) => (
+                    <option key={m}>{m}</option>
                   ))}
                 </select>
               </div>
-              <div className="grow">
-                <FieldLabel>Request path</FieldLabel>
+              <div className="min-w-[180px] flex-1">
+                <FieldLabel>Path</FieldLabel>
                 <input
-                  className={inputClass}
-                  placeholder="/api/v1/orders/42?expand=customer"
+                  className={monoInput}
                   value={pairPath}
-                  onChange={(event) => setPairPath(event.target.value)}
+                  onChange={(e) => setPairPath(e.target.value)}
                 />
               </div>
-              <div className="w-28 shrink-0">
+              <div className="w-[110px]">
                 <FieldLabel>Status</FieldLabel>
                 <input
                   type="number"
-                  min={100}
-                  max={599}
-                  className={inputClass}
+                  className={monoInput}
                   value={pairStatus}
-                  onChange={(event) => setPairStatus(Number(event.target.value))}
+                  onChange={(e) => setPairStatus(Number(e.target.value) || 0)}
                 />
               </div>
             </div>
             <div className="mb-4">
-              <FieldLabel>Request body (optional JSON)</FieldLabel>
+              <FieldLabel>Request body</FieldLabel>
               <textarea
-                rows={3}
-                className={`${inputClass} font-mono`}
-                placeholder='{ "status": "shipped" }'
                 value={pairRequestJson}
-                onChange={(event) => setPairRequestJson(event.target.value)}
+                onChange={(e) => setPairRequestJson(e.target.value)}
+                className={`${monoInput} min-h-[80px] resize-y text-[13px]`}
+                placeholder="{}"
               />
             </div>
             <div className="mb-4">
-              <FieldLabel>Response body (JSON)</FieldLabel>
+              <FieldLabel>Response body</FieldLabel>
               <textarea
-                rows={7}
-                className={`${inputClass} font-mono`}
-                placeholder={EXAMPLE_PLACEHOLDER}
                 value={pairResponseJson}
-                onChange={(event) => setPairResponseJson(event.target.value)}
+                onChange={(e) => setPairResponseJson(e.target.value)}
+                className={`${monoInput} min-h-[100px] resize-y text-[13px]`}
+                placeholder='{ "id": 42, "name": "Grace Hopper" }'
+              />
+            </div>
+            <ContextField
+              value={pairContext}
+              onChange={setPairContext}
+              placeholder="e.g. This pairs a lookup with a 404 for unknown ids."
+            />
+          </>
+        ) : null}
+
+        {tab === 'database' ? (
+          <>
+            <div className="mb-4">
+              <FieldLabel>Connection string</FieldLabel>
+              <input
+                type="password"
+                className={monoInput}
+                value={connectionString}
+                onChange={(e) => setConnectionString(e.target.value)}
+                placeholder="postgres://user:pass@db.internal:5432/app"
+              />
+              <p className="mt-[7px] text-xs text-faint">
+                Used once to introspect your schema. Connection details are not stored.
+              </p>
+            </div>
+            <div className="mb-5">
+              <FieldLabel>What should the mock return?</FieldLabel>
+              <textarea
+                value={requirement}
+                onChange={(e) => setRequirement(e.target.value)}
+                className={`${inputClass} min-h-[90px] resize-y leading-relaxed`}
+                placeholder="e.g. A paginated list of orders joined to their customer, most recent first."
               />
             </div>
           </>
         ) : null}
 
-        {mode === 'database' ? (
-          <>
-            <div className="mb-4">
-              <FieldLabel>Database connection string</FieldLabel>
-              <input
-                type="password"
-                className={`${inputClass} font-mono`}
-                placeholder="postgresql://user:password@host:5432/dbname"
-                value={connectionString}
-                onChange={(event) => setConnectionString(event.target.value)}
-              />
-              <p className="mt-1 text-xs text-faint">
-                Read-only — used once to introspect the schema, never stored.
-              </p>
-            </div>
-            <div className="mb-4">
-              <FieldLabel>What endpoint do you need?</FieldLabel>
-              <textarea
-                rows={3}
-                className={inputClass}
-                placeholder="e.g. tasks for a given project, each with its assignee and labels"
-                value={requirement}
-                onChange={(event) => setRequirement(event.target.value)}
-              />
-            </div>
-          </>
-        ) : (
-          <div className="mb-4">
-            <FieldLabel>
-              {mode === 'describe' ? 'What should this endpoint return?' : 'Context (optional)'}
-            </FieldLabel>
-            <textarea
-              rows={mode === 'describe' ? 4 : 2}
-              className={inputClass}
-              placeholder={
-                mode === 'describe'
-                  ? 'e.g. a paginated list of 50 e-commerce orders, each with a customer, line items, and a status'
-                  : 'e.g. this is a single order from our billing API'
-              }
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
+        {generation.isPending ? (
+          <button type="button" disabled className={`${buttonPrimaryClass} opacity-70`}>
+            <span
+              className="inline-block size-3.5 rounded-full border-2 border-white/40 border-t-white"
+              style={{ animation: 'mf-spin .7s linear infinite' }}
+              aria-hidden="true"
             />
-          </div>
+            Generating…
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void generate().catch(() => undefined)}
+            disabled={!canGenerate}
+            className={buttonPrimaryClass}
+          >
+            <SparkleIcon />
+            {draft ? 'Regenerate' : 'Generate with AI'}
+          </button>
         )}
-
-        <button
-          type="button"
-          onClick={() => void generate().catch(() => undefined)}
-          disabled={
-            generation.isPending ||
-            (mode === 'describe'
-              ? !description.trim()
-              : mode === 'example'
-                ? !exampleJson.trim()
-                : mode === 'pair'
-                  ? !pairPath.trim() || !pairResponseJson.trim()
-                  : !connectionString.trim() || !requirement.trim())
-          }
-          className={buttonPrimaryClass}
-        >
-          {generation.isPending ? 'Generating…' : draft ? 'Regenerate' : 'Generate with AI'}
-        </button>
         <ErrorText>{generation.error?.message}</ErrorText>
       </Card>
 
       {draft ? (
-        <>
+        <div className="mt-4 flex flex-col gap-4">
           <ConfigPreview config={draft.config} />
-
-          <Card title="Behaviour">
-            <BehaviorFields
-              values={behavior}
-              onChange={setBehavior}
-              protocol={draft.config.protocol}
-            />
-          </Card>
-
           <Card title="Save">
             <FieldLabel>Mock name</FieldLabel>
-            <div className="flex gap-3">
-              <input
-                className={inputClass}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={`${inputClass} mb-4 max-w-[360px]`}
+            />
+            <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
                 onClick={() => void save().catch(() => undefined)}
-                disabled={createMock.isPending || !name.trim()}
-                className={`${buttonPrimaryClass} shrink-0`}
+                disabled={create.isPending || name.trim() === ''}
+                className={buttonPrimaryClass}
               >
-                {createMock.isPending ? 'Saving…' : 'Save & get live URL'}
+                {create.isPending ? 'Saving…' : 'Save & get live URL'}
               </button>
-              <button
-                type="button"
-                onClick={() => setDraft(null)}
-                className={`${buttonSecondaryClass} shrink-0`}
-              >
+              <button type="button" onClick={() => setDraft(null)} className={buttonGhostClass}>
                 Discard
               </button>
             </div>
-            <ErrorText>{createMock.error?.message}</ErrorText>
+            <ErrorText>{create.error?.message}</ErrorText>
           </Card>
-        </>
+        </div>
       ) : null}
+    </div>
+  );
+}
+
+function ContextField({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <div className="mb-5">
+      <FieldLabel>Context (optional)</FieldLabel>
+      <textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${inputClass} min-h-[70px] resize-y leading-relaxed`}
+        placeholder={placeholder}
+      />
     </div>
   );
 }
