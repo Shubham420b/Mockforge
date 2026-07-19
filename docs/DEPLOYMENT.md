@@ -7,10 +7,10 @@ MockForge is four moving parts:
 3. **The Fastify server** (`apps/server`) — control plane (`/api`) **and** mock runtime (`/mock`), one Node process.
 4. **The web dashboard** (`apps/web`) — a static React build served by any static host or reverse proxy.
 
-This guide covers two paths:
+This guide covers three paths:
 - **A. Local development** — get it running on your machine.
-- **B. Self-hosted production** — run the whole stack on infrastructure you control (a VM / server / cloud instance). *This is the primary, repo-accurate path.*
-- **C. Managed cloud (PaaS)** — an alternative sketch using hosted platforms.
+- **B. Self-hosted production** — run the whole stack on infrastructure you control (a VM / server / cloud instance).
+- **C. Free-tier cloud (Render + Vercel + Neon + Upstash)** — the recommended zero-cost deployment; no self-hosting required. *This is the path to use if you don't have a server.*
 
 ---
 
@@ -117,18 +117,97 @@ curl https://your-domain.example/health          # {"status":"ok"}
 
 ---
 
-## C. Managed cloud (PaaS) — alternative
+## C. Free-tier cloud (Render + Vercel + Neon + Upstash)
 
-If you'd rather not run a box, the same four parts map onto managed services (accounts/config not included in this repo):
+The recommended way to get MockForge live at **zero cost with no self-hosting**. Four free-tier accounts, none requiring a credit card:
 
-| Part | Option |
-|---|---|
-| Server (`apps/server`) | A container/Node service on Railway, Render, or Fly.io. Set the env vars there; run `prisma migrate deploy` as a release step. Expose port `3001`; keep the process warm (WebSocket streaming is in-process). |
-| Web (`apps/web`) | A static host — Vercel, Netlify, or Cloudflare Pages — built with `VITE_SERVER_ORIGIN` set to the server's public URL. |
-| PostgreSQL | A managed add-on (Railway/Render Postgres, Neon, Supabase, RDS). |
-| Redis | A managed add-on (Upstash, Railway/Render Redis, ElastiCache). |
+| Component | Service | Free-tier notes |
+|---|---|---|
+| **API** (`apps/server`) | **Render** — Web Service | Long-running Node; WebSocket OK. ⚠️ Sleeps after ~15 min idle → ~50 s cold start on the next request. |
+| **Web** (`apps/web`) | **Vercel** (or Netlify / Cloudflare Pages) | Static host; built with `VITE_SERVER_ORIGIN` pointed at the Render URL. |
+| **PostgreSQL** | **Neon** | 0.5 GB storage, 100 CU-hours/mo, scale-to-zero after 5 min idle. Ample — the DB only holds users + configs. |
+| **Redis** | **Upstash** | Durable, ~256 MB, ~10k commands/day. No code change — just a `rediss://` URL. |
+| **LLM** | **Google Gemini** (free key) *or* `LLM_PROVIDER=fake` | Generation is off the request path, so the free tier is plenty. |
 
-The application code is identical; only where the four parts run and how env is supplied change.
+> Figures reflect each provider's published free tier at time of writing — verify on their pricing pages, they change. The app treats Redis state as disposable, so Upstash's command cap / any eviction is not a correctness risk.
+
+### C.0 Prerequisites (already in the repo)
+
+The server is cloud-ready: it binds `0.0.0.0` by default (via `HOST`), reads all config from `process.env`, exposes `GET /health`, and reflects CORS origins. Production scripts exist:
+- `pnpm --filter @mockforge/server start` → `tsx src/server.ts`
+- `pnpm --filter @mockforge/server db:deploy` → `prisma migrate deploy`
+
+### C.1 PostgreSQL — Neon
+
+1. Create a Neon project; copy the connection string.
+2. You'll use **two** forms of it:
+   - **Pooled** URL (host contains `-pooler`) — for the running app's `DATABASE_URL`.
+   - **Direct** (non-pooled) URL — for running migrations.
+   Append `?sslmode=require` if it isn't already present.
+
+### C.2 Redis — Upstash
+
+1. Create an Upstash Redis database (pick a region near your Render region).
+2. Copy the **`rediss://`** connection URL → this is `REDIS_URL`. `ioredis` handles the TLS automatically.
+
+### C.3 API — Render Web Service
+
+New → **Web Service** → connect the GitHub repo. Configure:
+
+- **Build command:**
+  ```
+  corepack enable && pnpm install --frozen-lockfile && pnpm --filter @mockforge/server exec prisma generate
+  ```
+- **Pre-Deploy command** (Render "Pre-Deploy Command", runs each deploy before traffic switches):
+  ```
+  pnpm --filter @mockforge/server exec prisma migrate deploy
+  ```
+  *(Point `DATABASE_URL` at Neon's **direct** URL for this step, or run it once manually if you keep the pooled URL as the service env.)*
+- **Start command:**
+  ```
+  pnpm --filter @mockforge/server start
+  ```
+- **Health Check Path:** `/health`
+- **Environment variables:**
+
+  | Key | Value |
+  |---|---|
+  | `NODE_ENV` | `production` |
+  | `DATABASE_URL` | Neon **pooled** connection string |
+  | `REDIS_URL` | Upstash `rediss://…` URL |
+  | `JWT_SECRET` | `openssl rand -hex 32` output |
+  | `LLM_PROVIDER` | `gemini` (or `fake`) |
+  | `LLM_API_KEY` | your Gemini key (omit if `fake`) |
+
+  Render injects `PORT` automatically — the server already reads it. Do **not** set `HOST` (the `0.0.0.0` default is what you want).
+
+After the first deploy, note the public URL, e.g. `https://mockforge-api.onrender.com`.
+
+### C.4 Web — Vercel
+
+Import the repo. Vercel detects the pnpm workspace.
+- **Build command:** `pnpm --filter @mockforge/web build`
+- **Output directory:** `apps/web/dist`
+- **Environment variable (build-time):** `VITE_SERVER_ORIGIN=https://mockforge-api.onrender.com` (your Render URL — no trailing slash).
+- **SPA rewrite:** route all paths to `/index.html`. Create `apps/web/vercel.json`:
+  ```json
+  { "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }
+  ```
+
+`VITE_SERVER_ORIGIN` is baked in at build time and drives both the API calls and the live mock URLs shown to users (including `wss://` for WebSocket), so it must be the public Render URL.
+
+### C.5 Verify
+
+```bash
+curl https://mockforge-api.onrender.com/health      # {"status":"ok"}
+```
+Then open the Vercel URL → register → create a mock → hit its live URL → confirm data, GraphiQL, and a `wscat` connection. (Allow for a cold start on the first API hit after idle.)
+
+### C.6 Free-tier caveats
+
+- **Cold starts:** Render sleeps when idle. A keep-alive ping avoids it but keeps Neon awake too, burning its 100 CU-hours/month — for a demo, let both sleep.
+- **Single instance:** fine here — WebSocket streaming timers run in-process, and one instance means no multi-node WS concern.
+- **Limits:** if Neon hits a monthly cap it suspends compute until the next month; Upstash throttles past its command cap. Neither causes data loss for this app.
 
 ---
 
