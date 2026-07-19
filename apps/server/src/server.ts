@@ -58,7 +58,9 @@ process.on('SIGINT', (signal) => void shutdown(signal));
 process.on('SIGTERM', (signal) => void shutdown(signal));
 
 try {
-  await app.listen({ port: env.PORT, host: '127.0.0.1' });
+  // 0.0.0.0 so cloud platforms (Render, etc.) can route external traffic to the
+  // container; localhost-only binding makes the service unreachable there.
+  await app.listen({ port: env.PORT, host: env.HOST });
 } catch (error) {
   app.log.error(error);
   process.exit(1);
