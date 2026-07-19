@@ -1,4 +1,9 @@
-/** Origin serving /mock/* — what users paste into their own apps. */
+/**
+ * Origin of the API/runtime server. Used both for the /api control-plane calls
+ * (below) and for the live /mock/* URLs users paste into their own apps. In
+ * production this is set at build time (VITE_SERVER_ORIGIN); in dev it defaults
+ * to the local server, which allows cross-origin requests (CORS).
+ */
 export const SERVER_ORIGIN = import.meta.env.VITE_SERVER_ORIGIN ?? 'http://localhost:3001';
 
 export function liveMockUrl(publicId: string, resource: string): string {
@@ -34,7 +39,7 @@ export async function apiFetch<T>(
   path: string,
   options: { method?: string; body?: unknown; token?: string | null } = {},
 ): Promise<T> {
-  const response = await fetch(path, {
+  const response = await fetch(`${SERVER_ORIGIN}${path}`, {
     method: options.method ?? 'GET',
     headers: {
       ...(options.body !== undefined ? { 'content-type': 'application/json' } : {}),
