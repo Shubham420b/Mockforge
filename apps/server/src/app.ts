@@ -50,7 +50,14 @@ const RUNTIME_PREFIX = '/mock';
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
 
-  await app.register(cors, { origin: true });
+  // The dashboard is served from a different origin (e.g. Vercel) than this API,
+  // so allow cross-origin requests for every method/header the app uses — the
+  // default set omits PUT/PATCH/DELETE, which silently breaks update/delete.
+  await app.register(cors, {
+    origin: true,
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  });
   await app.register(websocket);
   await app.register(jwtPlugin, { secret: options.jwtSecret });
 
