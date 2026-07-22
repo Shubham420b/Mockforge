@@ -105,39 +105,6 @@ describe('generation routes', () => {
     expect(() => generatedMockSchema.parse(response.json())).not.toThrow();
   });
 
-  it('infers a mock with a conditional rule from a request/response pair (FR-1.7)', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/generation/from-pair',
-      headers: { authorization: `Bearer ${token}` },
-      payload: {
-        method: 'GET',
-        path: '/items/42',
-        responseStatus: 404,
-        responseJson: '{"error": "not found"}',
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    const generated = generatedMockSchema.parse(response.json());
-    expect(generated.config.protocol).toBe('rest');
-    if (generated.config.protocol === 'rest') {
-      expect(generated.config.rules).toHaveLength(1);
-      expect(generated.config.rules[0]?.response.status).toBe(404);
-    }
-  });
-
-  it('rejects a pair whose response body is not valid JSON with 400', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/api/generation/from-pair',
-      headers: { authorization: `Bearer ${token}` },
-      payload: { method: 'GET', path: '/items', responseJson: 'not json' },
-    });
-
-    expect(response.statusCode).toBe(400);
-  });
-
   it('generates a mock from an introspected database schema (FR-1.8)', async () => {
     const dbApp = await buildTestApp({
       generationService: new GenerationService(

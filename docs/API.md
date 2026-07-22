@@ -67,7 +67,7 @@ Clear the mock's Redis runtime state; the next request re-seeds fresh data.
 
 ## 3. Generation (AI) — `/api/generation` · auth required (all)
 
-All four return a **`GeneratedMock`** = `{ name: string, description?: string, config: MockConfig }`, always Zod-validated before it's returned. On LLM failure or invalid output → **502** `GenerationFailed` (after bounded retry).
+All three return a **`GeneratedMock`** = `{ name: string, description?: string, config: MockConfig }`, always Zod-validated before it's returned. On LLM failure or invalid output → **502** `GenerationFailed` (after bounded retry).
 
 ### `POST /api/generation/describe`
 Natural-language → mock.
@@ -76,10 +76,6 @@ Natural-language → mock.
 ### `POST /api/generation/infer`
 Infer a schema from a pasted example response.
 - **Body:** `{ exampleJson: string (valid JSON), description?: string }`
-
-### `POST /api/generation/from-pair`
-Infer from one request→response pair. *(Exposed in the API; not currently wired into the dashboard UI.)*
-- **Body:** `{ method: HttpMethod, path: string (1–256), requestJson?: string, responseStatus: number (100–599, default 200), responseJson: string, description?: string }`
 
 ### `POST /api/generation/from-database`
 Introspect a live Postgres schema and generate from it.

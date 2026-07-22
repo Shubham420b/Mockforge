@@ -6,7 +6,7 @@ The README references four screenshots from this folder. Add PNGs with these exa
 |---|---|---|
 | `01-auth.png` | Auth (sign in / register) | Open `http://localhost:5173/login` while logged out |
 | `02-mocks-list.png` | Your mocks (dashboard) | The landing screen after signing in — ideally with a few mocks so both the list and a protocol badge are visible |
-| `03-new-mock.png` | New mock | Click **New mock**; capture the "Describe in English" tab with the protocol selector |
+| `03-new-mock.png` | New mock | Click **New mock**; capture the default "From database schema" tab with the protocol selector |
 | `04-mock-detail.png` | Mock detail | Open any saved mock; capture the live URL + behaviour cards |
 
 ## How to capture

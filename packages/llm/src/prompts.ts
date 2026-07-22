@@ -3,7 +3,6 @@ import type {
   DescribeMockInput,
   ExampleResponseInput,
   MockProtocol,
-  RequestResponsePairInput,
   SchemaGenerationInput,
 } from '@mockforge/shared';
 
@@ -121,20 +120,4 @@ Map the schema to the mock faithfully:
 - Convert snake_case column names to camelCase field names.
 
 ${outputContract(protocol)}`;
-}
-
-export function buildPairPrompt(input: RequestResponsePairInput): string {
-  const requestBody = input.requestJson ? `Request body:\n"""\n${input.requestJson}\n"""\n` : '';
-  const context = input.description ? `Additional context: "${input.description}"\n` : '';
-  return `You reverse-engineer mock REST APIs. Given one recorded request/response pair, infer the underlying resource: its kebab-case plural name (usually from the path), its record schema, and realistic sample records.
-
-Recorded request: ${input.method} ${input.path} (response status ${input.responseStatus})
-${requestBody}Response body:
-"""
-${input.responseJson}
-"""
-${context}
-If the response body is a single record, use its shape as the record schema. If it is a list, use the element shape. If it is an error payload (e.g. a 4xx message), infer the record schema from the path and context instead.
-
-${outputContract('rest')}`;
 }

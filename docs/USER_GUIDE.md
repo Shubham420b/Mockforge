@@ -29,25 +29,25 @@ The landing screen lists your mocks. Each shows its **name**, a **protocol badge
 
 Click **New mock**. Pick a creation method (tab), optionally choose a **protocol**, provide input, then **Generate with AI**.
 
-### Method 1 — Describe in English
-Type what you want in plain language and choose a protocol (REST, GraphQL, or WebSocket).
-
-> *"A REST API for a team task manager. Each task has a title, status (todo, doing, done), a due date, and an assignee with a name and email."*
-
-### Method 2 — Paste example response
-Paste an example JSON body; MockForge infers the schema so it can expand data and enable CRUD. You can add optional **context** (a sentence about what the data is) to improve results.
-
-```json
-[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]
-```
-
-### Method 3 — From database schema
+### Method 1 — From database schema
 Point MockForge at a live **PostgreSQL** connection string and describe what you want. It reads only your **schema** (tables, columns, keys, enums) — never your rows — and never stores the connection string. Available for **REST and GraphQL**.
 
 - **Connection string:** `postgres://user:pass@host:5432/dbname`
 - **Requirement:** *"A paginated list of orders joined to their customer, most recent first."*
 
 > **Tip (privacy):** use a read-only database user, and prefer a dev/staging database. Only your schema shape is sent for generation. The server must be able to *reach* the database over the network (e.g. localhost, VPN, or an SSH tunnel).
+
+### Method 2 — Describe in English
+Type what you want in plain language and choose a protocol (REST, GraphQL, or WebSocket).
+
+> *"A REST API for a team task manager. Each task has a title, status (todo, doing, done), a due date, and an assignee with a name and email."*
+
+### Method 3 — Paste example response
+Paste an example JSON body; MockForge infers the schema so it can expand data and enable CRUD. You can add optional **context** (a sentence about what the data is) to improve results.
+
+```json
+[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]
+```
 
 ### Review and save
 After generating, you'll see a **preview** of the schema and sample data. If it's not right, tweak your input and **Regenerate**. When you're happy, give the mock a **name** and click **Save & get live URL** — you'll land on its detail page.

@@ -104,7 +104,7 @@ Requirements are grouped by module. Each has a stable ID (FR-x.y) and a priority
 
 ### 5.1 Endpoint Creation
 
-*Endpoints can be created three ways — describe them in plain English, paste an example response, or define a request/response pair by example. AI enriches any of these by inferring the schema, expanding sample data, or suggesting error cases.*
+*Endpoints can be created three ways — describe them in plain English, paste an example response, or point at a live database schema. AI enriches any of these by inferring the schema, expanding sample data, or suggesting error cases.*
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -114,7 +114,7 @@ Requirements are grouped by module. Each has a stable ID (FR-x.y) and a priority
 | FR-1.4 | User can edit any generated field, type, or value manually before saving. | P0 |
 | FR-1.5 | Create a mock by pasting an example JSON response; the schema is auto-inferred so data can be expanded and CRUD enabled. | P0 |
 | FR-1.6 | System suggests realistic error scenarios (404, 422, 500) for the described resource. | P1 |
-| FR-1.7 | Define a request → response mapping by example (given a request shape, return a specific response and status). | P1 |
+| FR-1.8 | Create a mock from a live database schema: introspect a user-supplied PostgreSQL connection (tables, columns, keys, enums — never row data) and generate a REST or GraphQL mock. | P1 |
 
 ### 5.2 REST Mocking Engine
 

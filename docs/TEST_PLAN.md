@@ -45,10 +45,9 @@ The suite currently comprises **20 test files / 127 tests** across the three tes
 | `auth.service.test.ts` | argon2 hashing, verification, JWT issuance. |
 | `auth.routes.test.ts` | Register/login/`me` endpoints, duplicate-email `409`, bad-credential `401`. |
 | `mocks.routes.test.ts` | CRUD endpoints, ownership enforcement, validation, `reset-state`. |
-| `generation.routes.test.ts` | The four generation endpoints wired to a `FakeProvider`; auth required; error mapping. |
+| `generation.routes.test.ts` | The three generation endpoints wired to a `FakeProvider`; auth required; error mapping. |
 | `generation.service.test.ts` | Orchestration: provider invocation, validation/retry, and (for DB mode) introspection wiring. |
 | `schema-introspector.test.ts` | Catalog-row → `DatabaseSchema` assembly with a **fake pg client**: primary/foreign keys, enums, nullable columns, table/column caps, empty-schema error. |
-| `pair-rule.test.ts` | Turning a request/response pair into a conditional response rule. |
 
 ### `apps/server` — data plane (runtime)
 | Suite | Covers |

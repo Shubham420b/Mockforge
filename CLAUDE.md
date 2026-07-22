@@ -12,7 +12,7 @@
 
 MockForge is an AI-powered, no-code platform for creating dynamic mock APIs —
 REST, GraphQL, and WebSocket — from plain-English descriptions, pasted example
-responses, or request/response pairs. A developer describes what they need and
+responses, or a live database schema. A developer describes what they need and
 gets a live, shareable URL returning realistic, structurally consistent data,
 with configurable latency, error injection, and stateful CRUD.
 
@@ -38,7 +38,7 @@ Three concerns, kept clearly separated:
 3. **Mock runtime (data plane)** — serves live traffic for each mock (REST route,
    GraphQL endpoint, or WebSocket) from stored configuration.
 
-**Data flow for creation:** user input (text | example | request/response) →
+**Data flow for creation:** user input (text | example | database schema) →
 generation service → validated config object → persisted in Postgres → runtime
 loads config → live URL served. Per-mock stateful data lives in Redis.
 

@@ -5,7 +5,6 @@ import type {
   ExampleResponseInput,
   FieldType,
   GeneratedMock,
-  RequestResponsePairInput,
   SchemaGenerationInput,
 } from '@mockforge/shared';
 
@@ -43,12 +42,6 @@ export class FakeProvider implements LlmProvider {
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
     return Promise.resolve(this.cannedMock(input.description ?? 'inferred from example', 'rest'));
-  }
-
-  inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock> {
-    return Promise.resolve(
-      this.cannedMock(input.description ?? `${input.method} ${input.path}`, 'rest'),
-    );
   }
 
   /** Maps the schema's first table to a config so the introspection flow is testable offline. */

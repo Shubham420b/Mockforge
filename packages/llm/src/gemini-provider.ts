@@ -3,18 +3,12 @@ import type {
   DescribeMockInput,
   ExampleResponseInput,
   GeneratedMock,
-  RequestResponsePairInput,
   SchemaGenerationInput,
 } from '@mockforge/shared';
 import { z, ZodError } from 'zod';
 
 import { GenerationValidationError, LlmRequestError } from './errors';
-import {
-  buildDescribePrompt,
-  buildInferPrompt,
-  buildPairPrompt,
-  buildSchemaPrompt,
-} from './prompts';
+import { buildDescribePrompt, buildInferPrompt, buildSchemaPrompt } from './prompts';
 import type { LlmProvider } from './provider';
 
 const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -62,10 +56,6 @@ export class GeminiProvider implements LlmProvider {
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
     return this.generate(buildInferPrompt(input));
-  }
-
-  inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock> {
-    return this.generate(buildPairPrompt(input));
   }
 
   inferFromSchema(input: SchemaGenerationInput): Promise<GeneratedMock> {

@@ -2,7 +2,6 @@ import {
   describeMockInputSchema,
   exampleResponseInputSchema,
   generateFromDatabaseInputSchema,
-  requestResponsePairInputSchema,
 } from '@mockforge/shared';
 import type { FastifyPluginAsync } from 'fastify';
 
@@ -23,11 +22,6 @@ export const generationRoutes: FastifyPluginAsync<GenerationRoutesOptions> = (ap
   app.post('/generation/infer', { preHandler: [app.authenticate] }, async (request) => {
     const input = exampleResponseInputSchema.parse(request.body);
     return generationService.inferFromExample(input);
-  });
-
-  app.post('/generation/from-pair', { preHandler: [app.authenticate] }, async (request) => {
-    const input = requestResponsePairInputSchema.parse(request.body);
-    return generationService.inferFromPair(input);
   });
 
   app.post('/generation/from-database', { preHandler: [app.authenticate] }, async (request) => {

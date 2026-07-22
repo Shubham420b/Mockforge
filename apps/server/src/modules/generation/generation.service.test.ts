@@ -35,10 +35,6 @@ class FlakyProvider implements LlmProvider {
     return Promise.reject(new Error('not under test'));
   }
 
-  inferFromRequestResponse(): Promise<GeneratedMock> {
-    return Promise.reject(new Error('not under test'));
-  }
-
   inferFromSchema(): Promise<GeneratedMock> {
     return Promise.reject(new Error('not under test'));
   }
@@ -100,34 +96,6 @@ describe('GenerationService', () => {
     const service = new GenerationService(new FlakyProvider(3), instantSleep([]));
 
     await expect(service.describeMock(input)).rejects.toBeInstanceOf(GenerationValidationError);
-  });
-
-  it('attaches a deterministic rule built from the pasted pair (FR-1.7)', async () => {
-    const service = new GenerationService(new FakeProvider());
-
-    // FakeProvider infers resource "items"; the path re-anchors onto it.
-    const result = await service.inferFromPair({
-      method: 'POST',
-      path: '/api/items?dryRun=true',
-      requestJson: '{"name": "Widget"}',
-      responseStatus: 422,
-      responseJson: '{"error": "name already taken"}',
-    });
-
-    expect(result.config.protocol).toBe('rest');
-    if (result.config.protocol === 'rest') {
-      expect(result.config.rules).toEqual([
-        {
-          match: {
-            method: 'POST',
-            path: '/items',
-            query: { dryRun: 'true' },
-            bodyContains: { name: 'Widget' },
-          },
-          response: { status: 422, body: { error: 'name already taken' } },
-        },
-      ]);
-    }
   });
 
   it('introspects once then generates a schema-faithful mock (FR-1.8)', async () => {

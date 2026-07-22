@@ -1,4 +1,3 @@
-import { GenerationValidationError } from '@mockforge/llm';
 import type { LlmProvider } from '@mockforge/llm';
 import type {
   DatabaseSchema,
@@ -6,10 +5,8 @@ import type {
   ExampleResponseInput,
   GenerateFromDatabaseInput,
   GeneratedMock,
-  RequestResponsePairInput,
 } from '@mockforge/shared';
 
-import { buildRuleFromPair } from './pair-rule';
 import { introspectDatabase } from './schema-introspector';
 
 const MAX_ATTEMPTS = 3;
@@ -39,25 +36,6 @@ export class GenerationService {
 
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock> {
     return this.withRetry(() => this.provider.inferFromExample(input));
-  }
-
-  /**
-   * FR-1.7: the LLM infers only the resource schema; the request→response
-   * rule itself is built deterministically from the user's exact input, so
-   * the pasted pair is always honoured verbatim by the runtime.
-   */
-  inferFromPair(input: RequestResponsePairInput): Promise<GeneratedMock> {
-    return this.withRetry(async () => {
-      const generated = await this.provider.inferFromRequestResponse(input);
-      const config = generated.config;
-      if (config.protocol !== 'rest') {
-        // Inside the retried closure: a wrong-protocol response is retried
-        // like any other invalid LLM output.
-        throw new GenerationValidationError('request/response pairs must produce a REST mock');
-      }
-      const rule = buildRuleFromPair(input, config.resource);
-      return { ...generated, config: { ...config, rules: [...config.rules, rule] } };
-    });
   }
 
   /**

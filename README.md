@@ -59,10 +59,9 @@ Three architectural choices make this safe and fast:
 
 **Mock creation (AI-assisted)**
 
+- **From a database schema** — point MockForge at a live PostgreSQL connection string; it introspects the schema (tables, columns, keys, enums — never the row data) and generates a REST or GraphQL mock from it.
 - **Describe in plain English** — natural-language description → schema + sample data, for REST, GraphQL, or WebSocket.
 - **Paste an example response** — infer a schema from a pasted JSON body (with optional free-text context).
-- **From a database schema** — point MockForge at a live PostgreSQL connection string; it introspects the schema (tables, columns, keys, enums — never the row data) and generates a REST or GraphQL mock from it.
-- **Request/response pair** — infer a mock from a single request→response example. _(Available in the API/provider layer; not currently surfaced in the UI — see [Known Limitations](#known-limitations).)_
 - Generated output is always schema-validated before it can be saved.
 
 **REST engine**
@@ -130,7 +129,7 @@ The architecture and the reasoning behind each choice are detailed in [`docs/HLD
 
 ## AI Models & AI Features
 
-**Where AI is used:** only at _creation / refinement_ time — to turn a description, an example, a request/response pair, or a database schema into a validated mock configuration (a schema plus a small sample of records). The AI is **never** on the request-serving path.
+**Where AI is used:** only at _creation / refinement_ time — to turn a description, an example, or a database schema into a validated mock configuration (a schema plus a small sample of records). The AI is **never** on the request-serving path.
 
 **Provider abstraction.** The app depends only on a single `LlmProvider` interface ([`packages/llm`](packages/llm)). Vendor SDKs / base URLs appear _only_ inside a concrete provider, so the model is swappable via config and fully mockable in tests.
 
@@ -320,7 +319,7 @@ Screenshots live in [`docs/screenshots/`](docs/screenshots/). See that folder's 
 | ----------------------------------------------- | --------------------------------------------------- |
 | **Auth** — sign in / register                   | ![Auth screen](docs/screenshots/01-auth.png)        |
 | **Your mocks** — dashboard (list / grid)        | ![Mocks list](docs/screenshots/02-mocks-list.png)   |
-| **New mock** — describe / paste / from database | ![New mock](docs/screenshots/03-new-mock.png)       |
+| **New mock** — from database / describe / paste | ![New mock](docs/screenshots/03-new-mock.png)       |
 | **Mock detail** — live URL, behaviour, config   | ![Mock detail](docs/screenshots/04-mock-detail.png) |
 
 The dashboard is dark-first with a persisted light/dark toggle. A guided walkthrough of each screen is in [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
@@ -344,7 +343,6 @@ A few common issues; the full guide is in [`docs/TROUBLESHOOTING.md`](docs/TROUB
 
 ## Known Limitations
 
-- **Request/response pair mode is not exposed in the UI.** The provider, the `POST /api/generation/from-pair` endpoint, and its tests all exist, but the dashboard tab was removed for now to keep the creation flow focused. Re-adding it is UI-only wiring.
 - **WebSocket generation from a database schema is not supported.** The "from database" flow offers **REST and GraphQL only**; the schema-prompt collapses `websocket` to `rest` today.
 - **Only PostgreSQL** is supported for the "from database" introspection mode.
 - **The `groq` provider is stubbed** — selectable but not implemented.

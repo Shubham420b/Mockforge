@@ -99,7 +99,7 @@ Consequences:
 
 ```mermaid
 graph LR
-  IN["User input<br/>(text | example | pair | DB schema)"] --> GEN[Generation service]
+  IN["User input<br/>(text | example | DB schema)"] --> GEN[Generation service]
   GEN --> V{Zod<br/>validation}
   V -- invalid --> RETRY[bounded retry / typed error]
   V -- valid --> CFG[MockConfig object]
@@ -122,7 +122,7 @@ sequenceDiagram
   participant Z as Zod (generatedMockSchema)
   participant DB as Postgres
 
-  U->>API: POST describe/infer/from-pair/from-database
+  U->>API: POST describe/infer/from-database
   API->>LLM: generate(input)
   LLM->>Z: validate model output
   Z-->>LLM: ok / throw + retry
@@ -167,7 +167,6 @@ The app depends only on the `LlmProvider` interface:
 interface LlmProvider {
   generateFromDescription(input: DescribeMockInput): Promise<GeneratedMock>;
   inferFromExample(input: ExampleResponseInput): Promise<GeneratedMock>;
-  inferFromRequestResponse(input: RequestResponsePairInput): Promise<GeneratedMock>;
   inferFromSchema(input: SchemaGenerationInput): Promise<GeneratedMock>;
 }
 ```

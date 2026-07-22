@@ -11,7 +11,7 @@
 
 **MockForge** is an AI-powered, no-code platform for creating dynamic **mock APIs** — REST,
 GraphQL, and WebSocket — from plain-English descriptions, pasted example responses,
-request/response pairs, or an introspected database schema. A developer describes what they
+or an introspected database schema. A developer describes what they
 need and gets a **live, shareable URL** returning realistic, structurally consistent data,
 with configurable latency, error injection, rate limiting, and stateful CRUD.
 
@@ -142,12 +142,12 @@ Redesign or extend these; keep the IA. All authenticated screens sit inside the 
    "Create your first mock" button.
 
 3. **New mock** — page title + subtitle. A `surface` card containing:
-   - Four **creation-mode tabs**: *Describe in English*, *Paste example response*,
-     *Request/response pair*, *From database*.
-   - For *Describe* and *From database*: a **protocol toggle** (REST / GRAPHQL / WEBSOCKET).
-   - Mode-specific inputs (a description textarea; or an example-JSON textarea; or
-     method+path+status+request/response bodies; or a masked DB connection string + a
-     requirement textarea with a "not stored" note).
+   - Three **creation-mode tabs**: *From database schema*, *Describe in English*,
+     *Paste example response*.
+   - For *From database schema* and *Describe*: a **protocol toggle** (REST / GRAPHQL / WEBSOCKET;
+     *From database schema* offers REST / GRAPHQL only).
+   - Mode-specific inputs (a masked DB connection string + a requirement textarea with a
+     "not stored" note; or a description textarea; or an example-JSON textarea).
    - A primary "Generate with AI" button (shows a loading state).
    - After generation: a **schema preview** (the table) + a **sample-data JSON** card, a
      **Behaviour** card (see below), and a **Save** card (name input + "Save & get live URL"
@@ -186,7 +186,7 @@ Paste this document first, then prompt with things like:
 
 - "Using the MockForge design system above, design the **Mocks list** screen in **dark mode**,
   with 6 mocks of mixed protocols and one disabled. Then show the **light** variant."
-- "Redesign the **New mock** screen with the four creation-mode tabs and the 'From database'
+- "Redesign the **New mock** screen with the three creation-mode tabs and the 'From database schema'
   mode selected, showing the connection-string field and requirement textarea."
 - "Design the **Mock detail** screen for a GraphQL mock, including the Live URL card with a
   GraphiQL link, the Behaviour grid, and the schema preview table."
