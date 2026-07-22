@@ -22,9 +22,9 @@ import { useCreateMock } from '../hooks/useMocks';
 type Tab = 'describe' | 'paste' | 'database';
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: 'database', label: 'From database schema' },
   { id: 'describe', label: 'Describe in English' },
   { id: 'paste', label: 'Paste example response' },
-  { id: 'database', label: 'From database schema' },
 ];
 
 const monoInput = `${inputClass} font-mono`;
@@ -47,7 +47,7 @@ function protocolClass(active: boolean): string {
 
 export function NewMockPage() {
   const navigate = useNavigate();
-  const [tab, setTab] = useState<Tab>('describe');
+  const [tab, setTab] = useState<Tab>('database');
   const [protocol, setProtocol] = useState<MockProtocol>('rest');
 
   const [description, setDescription] = useState('');
