@@ -140,10 +140,7 @@ The server is cloud-ready: it binds `0.0.0.0` by default (via `HOST`), reads all
 ### C.1 PostgreSQL — Neon
 
 1. Create a Neon project; copy the connection string.
-2. You'll use **two** forms of it:
-   - **Pooled** URL (host contains `-pooler`) — for the running app's `DATABASE_URL`.
-   - **Direct** (non-pooled) URL — for running migrations.
-   Append `?sslmode=require` if it isn't already present.
+2. Use a single **direct** (non-pooled) connection string for `DATABASE_URL` — the running app and the migration step both use the same URL. Append `?sslmode=require` if it isn't already present.
 
 ### C.2 Redis — Upstash
 
@@ -154,15 +151,11 @@ The server is cloud-ready: it binds `0.0.0.0` by default (via `HOST`), reads all
 
 New → **Web Service** → connect the GitHub repo. Configure:
 
-- **Build command:**
+- **Build command** (installs, generates the Prisma client, and applies migrations in one step):
   ```
-  corepack enable && pnpm install --frozen-lockfile && pnpm --filter @mockforge/server exec prisma generate
+  corepack enable && pnpm install --frozen-lockfile && pnpm --filter @mockforge/server exec prisma generate && pnpm --filter @mockforge/server exec prisma migrate deploy
   ```
-- **Pre-Deploy command** (Render "Pre-Deploy Command", runs each deploy before traffic switches):
-  ```
-  pnpm --filter @mockforge/server exec prisma migrate deploy
-  ```
-  *(Point `DATABASE_URL` at Neon's **direct** URL for this step, or run it once manually if you keep the pooled URL as the service env.)*
+  *Running `migrate deploy` in the build keeps deploys to a single step — it uses the same `DATABASE_URL` (below), so no separate migration URL is needed.*
 - **Start command:**
   ```
   pnpm --filter @mockforge/server start
@@ -173,7 +166,7 @@ New → **Web Service** → connect the GitHub repo. Configure:
   | Key | Value |
   |---|---|
   | `NODE_ENV` | `production` |
-  | `DATABASE_URL` | Neon **pooled** connection string |
+  | `DATABASE_URL` | Neon connection string (with `?sslmode=require`) |
   | `REDIS_URL` | Upstash `rediss://…` URL |
   | `JWT_SECRET` | `openssl rand -hex 32` output |
   | `LLM_PROVIDER` | `gemini` (or `fake`) |
