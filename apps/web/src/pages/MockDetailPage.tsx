@@ -109,7 +109,7 @@ export function MockDetailPage() {
       <button
         type="button"
         onClick={() => void navigate('/')}
-        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
+        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-sm font-medium text-muted transition-colors hover:text-foreground"
       >
         <ChevronLeftIcon size={15} />
         Your mocks
@@ -152,7 +152,7 @@ export function MockDetailPage() {
               Save behaviour
             </button>
             {saved ? (
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-success">
+              <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
                 <CheckIcon size={15} />
                 Saved
               </span>
@@ -222,7 +222,7 @@ export function MockDetailPage() {
               <TrashIcon size={15} />
               Delete mock
             </button>
-            {note ? <span className="text-[13px] font-medium text-success">{note}</span> : null}
+            {note ? <span className="text-sm font-medium text-success">{note}</span> : null}
           </div>
         </section>
       </div>

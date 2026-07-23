@@ -48,7 +48,7 @@ export function CardTitle({ children }: { children: ReactNode }) {
 }
 
 export function FieldLabel({ children }: { children: ReactNode }) {
-  return <label className="mb-1.5 block text-[13px] font-medium text-muted">{children}</label>;
+  return <label className="mb-1.5 block text-sm font-medium text-muted">{children}</label>;
 }
 
 export function ErrorText({ children }: { children: ReactNode }) {

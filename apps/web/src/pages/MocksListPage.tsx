@@ -95,11 +95,11 @@ export function MocksListPage() {
               onClick={() => open(mock)}
               className={`${cardClass} flex items-center gap-3.5 px-5 py-[15px] text-left`}
             >
-              <span className="text-[15px] font-medium">{mock.name}</span>
+              <span className="text-base font-medium">{mock.name}</span>
               <ProtocolBadge protocol={mock.protocol} />
               <EnabledBadge isEnabled={mock.isEnabled} />
               <span className="flex-1" />
-              <span className="text-[13px] text-faint">
+              <span className="text-sm text-muted dark:text-zinc-300">
                 Updated {formatUpdated(mock.updatedAt)}
               </span>
               <ChevronRightIcon size={18} className="text-faint" />
@@ -118,14 +118,14 @@ export function MocksListPage() {
               className={`${cardClass} flex flex-col gap-3.5 px-5 py-[18px] text-left`}
             >
               <div className="flex items-center justify-between gap-2.5">
-                <span className="text-[15px] font-medium">{mock.name}</span>
+                <span className="text-base font-medium">{mock.name}</span>
                 <ChevronRightIcon size={18} className="text-faint" />
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <ProtocolBadge protocol={mock.protocol} />
                 <EnabledBadge isEnabled={mock.isEnabled} />
               </div>
-              <span className="text-[13px] text-faint">
+              <span className="text-sm text-muted dark:text-zinc-300">
                 Updated {formatUpdated(mock.updatedAt)}
               </span>
             </button>

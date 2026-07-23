@@ -28,7 +28,7 @@ export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           resolver and field state always match the active mode. */}
       <AuthForm key={mode} mode={mode} />
 
-      <div className="mt-[18px] text-[13px] text-muted">
+      <div className="mt-[18px] text-sm text-muted">
         {mode === 'login' ? (
           <>
             Don&apos;t have an account?{' '}

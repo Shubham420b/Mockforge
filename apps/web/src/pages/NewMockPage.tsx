@@ -30,7 +30,7 @@ const TABS: { id: Tab; label: string }[] = [
 const monoInput = `${inputClass} font-mono`;
 
 function tabClass(active: boolean): string {
-  return `rounded-lg px-3.5 py-2 text-[13px] font-medium transition-colors ${
+  return `rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
     active
       ? 'bg-primary text-primary-foreground'
       : 'bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
@@ -38,7 +38,7 @@ function tabClass(active: boolean): string {
 }
 
 function protocolClass(active: boolean): string {
-  return `rounded-lg border px-4 py-2 text-[13px] font-semibold tracking-[0.02em] uppercase transition-colors ${
+  return `rounded-lg border px-4 py-2 text-sm font-semibold tracking-[0.02em] uppercase transition-colors ${
     active
       ? 'border-primary bg-primary-subtle text-primary-strong'
       : 'border-border bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
@@ -115,7 +115,7 @@ export function NewMockPage() {
       <button
         type="button"
         onClick={() => void navigate('/')}
-        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-[13px] font-medium text-muted transition-colors hover:text-foreground"
+        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-sm font-medium text-muted transition-colors hover:text-foreground"
       >
         <ChevronLeftIcon size={15} />
         Your mocks
@@ -176,7 +176,7 @@ export function NewMockPage() {
               <textarea
                 value={exampleJson}
                 onChange={(e) => setExampleJson(e.target.value)}
-                className={`${monoInput} min-h-[140px] resize-y text-[13px] leading-relaxed`}
+                className={`${monoInput} min-h-[140px] resize-y text-sm leading-relaxed`}
                 placeholder='[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]'
               />
             </div>

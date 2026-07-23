@@ -20,7 +20,7 @@ export function CopyButton({ value }: { value: string }) {
 
   if (copied) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-success">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-sm font-medium text-success">
         <CheckIcon size={15} />
         Copied!
       </span>
@@ -31,7 +31,7 @@ export function CopyButton({ value }: { value: string }) {
     <button
       type="button"
       onClick={copy}
-      className="inline-flex items-center gap-1.5 rounded-md bg-transparent px-2.5 py-1.5 text-[13px] font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="inline-flex items-center gap-1.5 rounded-md bg-transparent px-2.5 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <CopyIcon size={15} />
       Copy
