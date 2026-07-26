@@ -1,49 +1,40 @@
 import type { GeneratedMock, MockProtocol } from '@mockforge/shared';
+import { ArrowLeft, Braces, Database, Loader2, Sparkles } from 'lucide-react';
+import type { ComponentType } from 'react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
+import { Button } from '../components/Button';
 import { ConfigPreview } from '../components/ConfigPreview';
-import { ChevronLeftIcon, SparkleIcon } from '../components/icons';
-import {
-  buttonGhostClass,
-  buttonPrimaryClass,
-  Card,
-  ErrorText,
-  FieldLabel,
-  inputClass,
-} from '../components/ui';
+import { FieldError, FieldHint, Input, Label, Textarea } from '../components/Field';
+import { PageHeader } from '../components/PageHeader';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { Section } from '../components/Surface';
 import {
   useDescribeMock,
   useGenerateFromDatabase,
   useInferFromExample,
 } from '../hooks/useGeneration';
 import { useCreateMock } from '../hooks/useMocks';
+import { cn } from '../lib/cn';
 
 type Tab = 'describe' | 'paste' | 'database';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'database', label: 'From database schema' },
-  { id: 'describe', label: 'Describe in English' },
-  { id: 'paste', label: 'Paste example response' },
+const MODES: { id: Tab; label: string; desc: string; icon: ComponentType<{ size?: number }> }[] = [
+  {
+    id: 'database',
+    label: 'From database schema',
+    desc: 'Introspect a Postgres schema',
+    icon: Database,
+  },
+  {
+    id: 'describe',
+    label: 'Describe in English',
+    desc: 'Plain-language description',
+    icon: Sparkles,
+  },
+  { id: 'paste', label: 'Paste example response', desc: 'Infer from example JSON', icon: Braces },
 ];
-
-const monoInput = `${inputClass} font-mono`;
-
-function tabClass(active: boolean): string {
-  return `rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-    active
-      ? 'bg-primary text-primary-foreground'
-      : 'bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
-  }`;
-}
-
-function protocolClass(active: boolean): string {
-  return `rounded-lg border px-4 py-2 text-sm font-semibold tracking-[0.02em] uppercase transition-colors ${
-    active
-      ? 'border-primary bg-primary-subtle text-primary-strong'
-      : 'border-border bg-transparent text-muted hover:bg-surface-2 hover:text-foreground'
-  }`;
-}
 
 export function NewMockPage() {
   const navigate = useNavigate();
@@ -112,72 +103,99 @@ export function NewMockPage() {
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => void navigate('/')}
-        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-sm font-medium text-muted transition-colors hover:text-foreground"
-      >
-        <ChevronLeftIcon size={15} />
-        Your mocks
-      </button>
-      <h1 className="text-2xl font-bold tracking-tight">New mock</h1>
-      <p className="mb-6 mt-1 text-sm text-muted">
-        Describe what you need — MockForge builds a live API.
-      </p>
+      <PageHeader
+        breadcrumbs={
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
+          >
+            <ArrowLeft size={15} />
+            Mocks
+          </Link>
+        }
+        title="New mock"
+        subtitle="Describe what you need — MockForge builds a live API."
+      />
 
-      <Card>
-        <div className="mb-[22px] flex flex-wrap gap-1.5 border-b border-border pb-5">
-          {TABS.map((option) => (
+      {/* Mode picker */}
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {MODES.map(({ id, label, desc, icon: Icon }) => {
+          const active = tab === id;
+          return (
             <button
-              key={option.id}
+              key={id}
               type="button"
-              onClick={() => chooseTab(option.id)}
-              className={tabClass(tab === option.id)}
+              aria-pressed={active}
+              onClick={() => chooseTab(id)}
+              className={cn(
+                'flex items-start gap-3 rounded-xl border p-4 text-left transition-colors',
+                active
+                  ? 'border-primary bg-primary-subtle'
+                  : 'border-border bg-surface hover:border-border-strong hover:bg-surface-2',
+              )}
             >
-              {option.label}
-            </button>
-          ))}
-        </div>
-
-        {showProtocol ? (
-          <div className="mb-5">
-            <FieldLabel>Protocol</FieldLabel>
-            <div className="flex flex-wrap gap-2">
-              {availableProtocols.map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  onClick={() => chooseProtocol(option)}
-                  className={protocolClass(protocol === option)}
+              <span
+                className={cn(
+                  'grid size-9 shrink-0 place-items-center rounded-lg',
+                  active ? 'bg-primary text-primary-foreground' : 'bg-surface-2 text-muted',
+                )}
+              >
+                <Icon size={17} />
+              </span>
+              <span className="min-w-0">
+                <span
+                  className={cn(
+                    'block text-sm font-semibold',
+                    active ? 'text-primary-strong' : 'text-foreground',
+                  )}
                 >
-                  {option}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : null}
+                  {label}
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">{desc}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-        {tab === 'describe' ? (
+      <Section title="Configure">
+        {showProtocol && (
           <div className="mb-5">
-            <FieldLabel>Description</FieldLabel>
-            <textarea
+            <Label>Protocol</Label>
+            <SegmentedControl
+              value={protocol}
+              onChange={chooseProtocol}
+              ariaLabel="Protocol"
+              options={availableProtocols.map((p) => ({ value: p, label: p.toUpperCase() }))}
+            />
+          </div>
+        )}
+
+        {tab === 'describe' && (
+          <div>
+            <Label htmlFor="description">Description</Label>
+            <Textarea
+              id="description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className={`${inputClass} min-h-[110px] resize-y leading-relaxed`}
+              className="min-h-[120px]"
               placeholder="e.g. A REST API for a team task manager. Each task has a title, status (todo, doing, done), a due date, and an assignee with a name and email."
             />
           </div>
-        ) : null}
+        )}
 
-        {tab === 'paste' ? (
+        {tab === 'paste' && (
           <>
             <div className="mb-4">
-              <FieldLabel>Example response (JSON)</FieldLabel>
-              <textarea
+              <Label htmlFor="example">Example response (JSON)</Label>
+              <Textarea
+                id="example"
                 value={exampleJson}
                 onChange={(e) => setExampleJson(e.target.value)}
-                className={`${monoInput} min-h-[140px] resize-y text-sm leading-relaxed`}
-                placeholder='[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]'
+                className="min-h-[150px] font-mono"
+                placeholder={
+                  '[{ "id": 1, "name": "Ada Lovelace", "role": "admin", "active": true }]'
+                }
               />
             </div>
             <ContextField
@@ -186,85 +204,84 @@ export function NewMockPage() {
               placeholder="e.g. This is a single order from our billing API."
             />
           </>
-        ) : null}
+        )}
 
-        {tab === 'database' ? (
+        {tab === 'database' && (
           <>
             <div className="mb-4">
-              <FieldLabel>Connection string</FieldLabel>
-              <input
+              <Label htmlFor="connection">Connection string</Label>
+              <Input
+                id="connection"
                 type="password"
-                className={monoInput}
+                className="font-mono"
                 value={connectionString}
                 onChange={(e) => setConnectionString(e.target.value)}
                 placeholder="postgres://user:pass@db.internal:5432/app"
               />
-              <p className="mt-[7px] text-xs text-faint">
+              <FieldHint>
                 Used once to introspect your schema. Connection details are not stored.
-              </p>
+              </FieldHint>
             </div>
-            <div className="mb-5">
-              <FieldLabel>What should the mock return?</FieldLabel>
-              <textarea
+            <div>
+              <Label htmlFor="requirement">What should the mock return?</Label>
+              <Textarea
+                id="requirement"
                 value={requirement}
                 onChange={(e) => setRequirement(e.target.value)}
-                className={`${inputClass} min-h-[90px] resize-y leading-relaxed`}
+                className="min-h-[96px]"
                 placeholder="e.g. A paginated list of orders joined to their customer, most recent first."
               />
             </div>
           </>
-        ) : null}
-
-        {generation.isPending ? (
-          <button type="button" disabled className={`${buttonPrimaryClass} opacity-70`}>
-            <span
-              className="inline-block size-3.5 rounded-full border-2 border-white/40 border-t-white"
-              style={{ animation: 'mf-spin .7s linear infinite' }}
-              aria-hidden="true"
-            />
-            Generating…
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void generate().catch(() => undefined)}
-            disabled={!canGenerate}
-            className={buttonPrimaryClass}
-          >
-            <SparkleIcon />
-            {draft ? 'Regenerate' : 'Generate with AI'}
-          </button>
         )}
-        <ErrorText>{generation.error?.message}</ErrorText>
-      </Card>
 
-      {draft ? (
+        <div className="mt-5">
+          <Button
+            onClick={() => void generate().catch(() => undefined)}
+            disabled={!canGenerate || generation.isPending}
+          >
+            {generation.isPending ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                Generating…
+              </>
+            ) : (
+              <>
+                <Sparkles size={16} />
+                {draft ? 'Regenerate' : 'Generate with AI'}
+              </>
+            )}
+          </Button>
+          <FieldError>{generation.error?.message}</FieldError>
+        </div>
+      </Section>
+
+      {draft && (
         <div className="mt-4 flex flex-col gap-4">
           <ConfigPreview config={draft.config} />
-          <Card title="Save">
-            <FieldLabel>Mock name</FieldLabel>
-            <input
+          <Section title="Save">
+            <Label htmlFor="mock-name">Mock name</Label>
+            <Input
+              id="mock-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className={`${inputClass} mb-4 max-w-[360px]`}
+              className="mb-4 max-w-[360px]"
             />
             <div className="flex flex-wrap gap-2.5">
-              <button
-                type="button"
+              <Button
                 onClick={() => void save().catch(() => undefined)}
                 disabled={create.isPending || name.trim() === ''}
-                className={buttonPrimaryClass}
               >
                 {create.isPending ? 'Saving…' : 'Save & get live URL'}
-              </button>
-              <button type="button" onClick={() => setDraft(null)} className={buttonGhostClass}>
+              </Button>
+              <Button variant="ghost" onClick={() => setDraft(null)}>
                 Discard
-              </button>
+              </Button>
             </div>
-            <ErrorText>{create.error?.message}</ErrorText>
-          </Card>
+            <FieldError>{create.error?.message}</FieldError>
+          </Section>
         </div>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -279,12 +296,13 @@ function ContextField({
   placeholder: string;
 }) {
   return (
-    <div className="mb-5">
-      <FieldLabel>Context (optional)</FieldLabel>
-      <textarea
+    <div>
+      <Label htmlFor="context">Context (optional)</Label>
+      <Textarea
+        id="context"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`${inputClass} min-h-[70px] resize-y leading-relaxed`}
+        className="min-h-[76px]"
         placeholder={placeholder}
       />
     </div>
