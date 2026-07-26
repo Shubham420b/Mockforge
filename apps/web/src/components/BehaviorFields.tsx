@@ -1,6 +1,6 @@
 import type { MockBehavior, MockProtocol } from '@mockforge/shared';
 
-import { FieldLabel, inputClass } from './ui';
+import { Input, Label } from './Field';
 
 export interface BehaviorValues {
   latencyMs: number;
@@ -52,23 +52,23 @@ export function BehaviorFields({
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div>
-        <FieldLabel>Latency (ms)</FieldLabel>
-        <input
+        <Label htmlFor="latency">Latency (ms)</Label>
+        <Input
+          id="latency"
           type="number"
           min={0}
           max={60000}
-          className={inputClass}
           value={values.latencyMs}
           onChange={(event) => onChange({ ...values, latencyMs: Number(event.target.value) || 0 })}
         />
       </div>
       <div>
-        <FieldLabel>Error rate (%)</FieldLabel>
-        <input
+        <Label htmlFor="error-rate">Error rate (%)</Label>
+        <Input
+          id="error-rate"
           type="number"
           min={0}
           max={100}
-          className={inputClass}
           value={values.errorRatePercent}
           onChange={(event) =>
             onChange({
@@ -80,13 +80,13 @@ export function BehaviorFields({
       </div>
       {protocol !== 'websocket' ? (
         <div>
-          <FieldLabel>Record count</FieldLabel>
-          <input
+          <Label htmlFor="record-count">Record count</Label>
+          <Input
+            id="record-count"
             type="number"
             min={1}
             max={1000}
             placeholder="sample size"
-            className={inputClass}
             value={values.recordCount}
             onChange={(event) =>
               onChange({ ...values, recordCount: optionalNumber(event.target.value) })
@@ -95,13 +95,13 @@ export function BehaviorFields({
         </div>
       ) : null}
       <div>
-        <FieldLabel>Rate limit (requests)</FieldLabel>
-        <input
+        <Label htmlFor="rate-limit">Rate limit (requests)</Label>
+        <Input
+          id="rate-limit"
           type="number"
           min={1}
           max={10000}
           placeholder="unlimited"
-          className={inputClass}
           value={values.rateLimitMaxRequests}
           onChange={(event) =>
             onChange({ ...values, rateLimitMaxRequests: optionalNumber(event.target.value) })
@@ -109,13 +109,13 @@ export function BehaviorFields({
         />
       </div>
       <div>
-        <FieldLabel>Rate limit window (seconds)</FieldLabel>
-        <input
+        <Label htmlFor="rate-window">Rate limit window (seconds)</Label>
+        <Input
+          id="rate-window"
           type="number"
           min={1}
           max={3600}
           placeholder="e.g. 60"
-          className={inputClass}
           value={values.rateLimitWindowSeconds}
           onChange={(event) =>
             onChange({ ...values, rateLimitWindowSeconds: optionalNumber(event.target.value) })

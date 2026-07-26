@@ -1,6 +1,7 @@
 import type { MockConfig, MockField } from '@mockforge/shared';
 
-import { Card } from './ui';
+import { CodeBlock } from './CodeBlock';
+import { Section } from './Surface';
 
 function FieldRows({ fields, depth = 0 }: { fields: readonly MockField[]; depth?: number }) {
   return (
@@ -19,7 +20,7 @@ function FieldRow({ field, depth }: { field: MockField; depth: number }) {
         <td className="py-1.5 pr-4 font-mono text-sm text-foreground">
           <span style={{ paddingLeft: `${depth * 16}px` }}>{field.name}</span>
         </td>
-        <td className="py-1.5 pr-4 text-sm text-primary-strong">{field.type}</td>
+        <td className="py-1.5 pr-4 font-mono text-sm text-primary-strong">{field.type}</td>
         <td className="py-1.5 text-sm text-muted">
           {field.type === 'enum' && field.enumValues
             ? field.enumValues.join(' | ')
@@ -41,25 +42,25 @@ export function ConfigPreview({ config }: { config: MockConfig }) {
         : `Schema — /${config.resource}`;
   return (
     <div className="space-y-4">
-      <Card title={title}>
-        <table className="w-full text-left">
-          <thead>
-            <tr className="text-xs uppercase tracking-wide text-faint">
-              <th className="pb-2 pr-4 font-medium">Field</th>
-              <th className="pb-2 pr-4 font-medium">Type</th>
-              <th className="pb-2 font-medium">Details</th>
-            </tr>
-          </thead>
-          <tbody>
-            <FieldRows fields={config.fields} />
-          </tbody>
-        </table>
-      </Card>
-      <Card title={`Sample data (${config.sampleRecords.length} records)`}>
-        <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-surface-2 p-3 text-xs text-muted">
-          {JSON.stringify(config.sampleRecords, null, 2)}
-        </pre>
-      </Card>
+      <Section title={title}>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-xs uppercase tracking-wide text-faint">
+                <th className="pb-2 pr-4 font-medium">Field</th>
+                <th className="pb-2 pr-4 font-medium">Type</th>
+                <th className="pb-2 font-medium">Details</th>
+              </tr>
+            </thead>
+            <tbody>
+              <FieldRows fields={config.fields} />
+            </tbody>
+          </table>
+        </div>
+      </Section>
+      <Section title={`Sample data (${config.sampleRecords.length} records)`}>
+        <CodeBlock code={JSON.stringify(config.sampleRecords, null, 2)} className="max-h-64" />
+      </Section>
     </div>
   );
 }
