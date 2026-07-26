@@ -68,11 +68,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </nav>
 
-        {favMocks.length > 0 && (
-          <div className="mt-6">
-            <div className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-faint">
-              Favourites
-            </div>
+        <div className="mt-6">
+          <div className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-faint">
+            Favourites
+          </div>
+          {favMocks.length > 0 ? (
             <div className="space-y-0.5">
               {favMocks.map((mock) => (
                 <NavLink
@@ -99,8 +99,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 </NavLink>
               ))}
             </div>
-          </div>
-        )}
+          ) : (
+            <p className="px-3 py-1 text-xs leading-relaxed text-faint">
+              Star a mock to pin it here for quick access.
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="border-t border-border p-3">
