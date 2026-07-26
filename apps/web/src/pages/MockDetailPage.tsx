@@ -10,6 +10,7 @@ import type { BehaviorValues } from '../components/BehaviorFields';
 import { Button } from '../components/Button';
 import { ConfigPreview } from '../components/ConfigPreview';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../components/Dialog';
+import { FavButton } from '../components/FavButton';
 import { Skeleton } from '../components/Feedback';
 import { FieldError, Textarea } from '../components/Field';
 import { LiveUrl } from '../components/LiveUrl';
@@ -121,13 +122,16 @@ export function MockDetailPage() {
           </span>
         }
         actions={
-          <Button
-            variant="secondary"
-            onClick={() => updateMock.mutate({ isEnabled: !mock.isEnabled })}
-            disabled={updateMock.isPending}
-          >
-            {mock.isEnabled ? 'Disable' : 'Enable'}
-          </Button>
+          <>
+            <FavButton id={mock.id} className="size-9 border border-border" />
+            <Button
+              variant="secondary"
+              onClick={() => updateMock.mutate({ isEnabled: !mock.isEnabled })}
+              disabled={updateMock.isPending}
+            >
+              {mock.isEnabled ? 'Disable' : 'Enable'}
+            </Button>
+          </>
         }
       />
 

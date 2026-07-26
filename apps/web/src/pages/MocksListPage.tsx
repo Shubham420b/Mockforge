@@ -23,6 +23,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/DropdownMenu';
+import { FavButton } from '../components/FavButton';
 import { EmptyState, Skeleton, StatCard } from '../components/Feedback';
 import { Input } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
@@ -229,44 +230,51 @@ export function MocksListPage() {
           ) : layout === 'rows' ? (
             <Card className="divide-y divide-border overflow-hidden">
               {visible.map((mock) => (
-                <button
+                <div
                   key={mock.id}
-                  type="button"
-                  onClick={() => open(mock)}
-                  className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-surface-2"
+                  className="group flex items-center gap-1 pr-3 transition-colors hover:bg-surface-2"
                 >
-                  <span className="truncate font-medium text-foreground">{mock.name}</span>
-                  <ProtocolBadge protocol={mock.protocol} />
-                  <EnabledBadge isEnabled={mock.isEnabled} />
-                  <span className="flex-1" />
-                  <span className="hidden text-sm text-muted sm:inline dark:text-zinc-300">
-                    {formatUpdated(mock.updatedAt)}
-                  </span>
-                  <ChevronRight size={17} className="text-faint" />
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => open(mock)}
+                    className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 pl-5 text-left"
+                  >
+                    <span className="truncate font-medium text-foreground">{mock.name}</span>
+                    <ProtocolBadge protocol={mock.protocol} />
+                    <EnabledBadge isEnabled={mock.isEnabled} />
+                    <span className="flex-1" />
+                    <span className="hidden text-sm text-muted sm:inline dark:text-zinc-300">
+                      {formatUpdated(mock.updatedAt)}
+                    </span>
+                  </button>
+                  <FavButton id={mock.id} showOnHover />
+                  <ChevronRight size={17} className="shrink-0 text-faint" />
+                </div>
               ))}
             </Card>
           ) : (
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {visible.map((mock) => (
-                <button
+                <div
                   key={mock.id}
-                  type="button"
-                  onClick={() => open(mock)}
-                  className="flex flex-col gap-3.5 rounded-xl border border-border bg-surface p-4 text-left shadow-[var(--shadow)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-lift)]"
+                  className="group relative rounded-xl border border-border bg-surface shadow-[var(--shadow)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-lift)]"
                 >
-                  <div className="flex items-center justify-between gap-2.5">
-                    <span className="truncate font-medium text-foreground">{mock.name}</span>
-                    <ChevronRight size={17} className="shrink-0 text-faint" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <ProtocolBadge protocol={mock.protocol} />
-                    <EnabledBadge isEnabled={mock.isEnabled} />
-                  </div>
-                  <span className="text-sm text-muted dark:text-zinc-300">
-                    Updated {formatUpdated(mock.updatedAt)}
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => open(mock)}
+                    className="flex w-full flex-col gap-3.5 p-4 text-left"
+                  >
+                    <span className="truncate pr-9 font-medium text-foreground">{mock.name}</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ProtocolBadge protocol={mock.protocol} />
+                      <EnabledBadge isEnabled={mock.isEnabled} />
+                    </div>
+                    <span className="text-sm text-muted dark:text-zinc-300">
+                      Updated {formatUpdated(mock.updatedAt)}
+                    </span>
+                  </button>
+                  <FavButton id={mock.id} showOnHover className="absolute right-2.5 top-2.5 z-10" />
+                </div>
               ))}
             </div>
           )}

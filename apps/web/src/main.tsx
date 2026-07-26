@@ -9,6 +9,7 @@ import { BrowserRouter } from 'react-router';
 
 import App from './App';
 import { AuthProvider } from './lib/auth';
+import { FavoritesProvider } from './lib/favorites';
 import { ThemeProvider } from './lib/theme';
 import './index.css';
 
@@ -28,9 +29,11 @@ createRoot(rootElement).render(
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <BrowserRouter>
-            <App />
-          </BrowserRouter>
+          <FavoritesProvider>
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
+          </FavoritesProvider>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>
