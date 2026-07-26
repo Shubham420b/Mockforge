@@ -1,42 +1,58 @@
 import type { MockSummary } from '@mockforge/shared';
-import type { ReactNode } from 'react';
+import {
+  ArrowUpDown,
+  ChevronRight,
+  Globe,
+  LayoutGrid,
+  Layers,
+  List,
+  Plus,
+  Radio,
+  Search,
+  Share2,
+} from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
-import { ChevronRightIcon, GridIcon, ListIcon, PlusIcon } from '../components/icons';
+import { EnabledBadge, ProtocolBadge } from '../components/Badge';
+import { Button, buttonVariants } from '../components/Button';
 import {
-  buttonPrimaryClass,
-  Card,
-  EnabledBadge,
-  inputClass,
-  ProtocolBadge,
-} from '../components/ui';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/DropdownMenu';
+import { EmptyState, Skeleton, StatCard } from '../components/Feedback';
+import { Input } from '../components/Field';
+import { PageHeader } from '../components/PageHeader';
+import { Card } from '../components/Surface';
 import { useMocksList } from '../hooks/useMocks';
+import { cn } from '../lib/cn';
 
 type Layout = 'rows' | 'grid';
 type SortKey = 'updated' | 'name' | 'protocol';
 
-/** Counts shown as summary chips above the list. */
-function summarize(mocks: readonly MockSummary[]) {
-  const byProtocol: Record<string, number> = {};
-  let enabled = 0;
-  for (const mock of mocks) {
-    byProtocol[mock.protocol] = (byProtocol[mock.protocol] ?? 0) + 1;
-    if (mock.isEnabled) enabled += 1;
-  }
-  return { total: mocks.length, byProtocol, enabled };
-}
+const SORT_LABELS: Record<SortKey, string> = {
+  updated: 'Recently updated',
+  name: 'Name (A–Z)',
+  protocol: 'Protocol',
+};
 
-const PROTOCOL_LABELS: { key: string; label: string }[] = [
+const PROTOCOL_FILTERS: { key: string; label: string }[] = [
+  { key: 'all', label: 'All' },
   { key: 'rest', label: 'REST' },
   { key: 'graphql', label: 'GraphQL' },
   { key: 'websocket', label: 'WebSocket' },
 ];
 
-const cardClass =
-  'group cursor-pointer rounded-2xl border border-border bg-surface shadow-[var(--shadow)] transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-[var(--shadow-lift)]';
+const STAT_ICONS: Record<string, ComponentType<{ size?: number }>> = {
+  total: Layers,
+  rest: Globe,
+  graphql: Share2,
+  websocket: Radio,
+};
 
-/** Compact relative time for the "Updated {when}" meta. */
 function formatUpdated(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.round(diffMs / 60000);
@@ -52,17 +68,20 @@ export function MocksListPage() {
   const navigate = useNavigate();
   const [layout, setLayout] = useState<Layout>('rows');
   const [query, setQuery] = useState('');
-  const [protocolFilter, setProtocolFilter] = useState<string>('all');
+  const [protocolFilter, setProtocolFilter] = useState('all');
   const [sort, setSort] = useState<SortKey>('updated');
-  const { data: mocks, isLoading, error } = useMocksList();
+  const { data: mocks, isLoading, isError, error } = useMocksList();
 
-  const open = (mock: MockSummary) => {
-    void navigate(`/mocks/${mock.id}`);
+  const all = mocks ?? [];
+  const counts = {
+    total: all.length,
+    rest: all.filter((m) => m.protocol === 'rest').length,
+    graphql: all.filter((m) => m.protocol === 'graphql').length,
+    websocket: all.filter((m) => m.protocol === 'websocket').length,
   };
 
-  const stats = summarize(mocks ?? []);
   const term = query.trim().toLowerCase();
-  const visible = (mocks ?? [])
+  const visible = all
     .filter((mock) => {
       const matchesProtocol = protocolFilter === 'all' || mock.protocol === protocolFilter;
       const matchesTerm = term === '' || mock.name.toLowerCase().includes(term);
@@ -76,190 +95,188 @@ export function MocksListPage() {
       return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     });
 
+  const open = (mock: MockSummary) => void navigate(`/mocks/${mock.id}`);
+
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Your mocks</h1>
-          <p className="mt-1 text-sm text-muted">
-            Live endpoints across REST, GraphQL, and WebSocket.
-          </p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <div className="flex overflow-hidden rounded-lg border border-border">
-            <LayoutButton
-              active={layout === 'rows'}
-              onClick={() => setLayout('rows')}
-              label="List view"
-            >
-              <ListIcon />
-            </LayoutButton>
-            <LayoutButton
-              active={layout === 'grid'}
-              onClick={() => setLayout('grid')}
-              label="Grid view"
-            >
-              <GridIcon />
-            </LayoutButton>
-          </div>
-          <Link to="/mocks/new" className={buttonPrimaryClass}>
-            <PlusIcon />
+      <PageHeader
+        title="Your mocks"
+        subtitle="Live endpoints across REST, GraphQL, and WebSocket."
+        actions={
+          <Link to="/mocks/new" className={buttonVariants()}>
+            <Plus size={16} />
             New mock
           </Link>
-        </div>
-      </div>
+        }
+      />
 
-      {isLoading ? <p className="text-muted">Loading…</p> : null}
-      {error ? <p className="text-danger">Failed to load mocks: {error.message}</p> : null}
-
-      {mocks && mocks.length === 0 ? (
-        <Card>
-          <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <span className="grid size-12 place-items-center rounded-2xl bg-primary-subtle text-primary-strong">
-              <PlusIcon size={22} />
-            </span>
-            <p className="max-w-sm text-sm text-muted">
-              No mocks yet. Describe an endpoint in plain English and get a live, shareable URL in
-              seconds.
-            </p>
-            <Link to="/mocks/new" className={buttonPrimaryClass}>
+      {isError ? (
+        <Card className="border-danger-subtle p-5 text-sm text-danger">
+          Failed to load mocks: {error instanceof Error ? error.message : 'Unknown error'}
+        </Card>
+      ) : isLoading ? (
+        <ListSkeleton />
+      ) : all.length === 0 ? (
+        <EmptyState
+          icon={<Plus size={22} />}
+          title="No mocks yet"
+          description="Describe an endpoint in plain English and get a live, shareable URL in seconds."
+          action={
+            <Link to="/mocks/new" className={buttonVariants()}>
+              <Plus size={16} />
               Create your first mock
             </Link>
+          }
+        />
+      ) : (
+        <>
+          {/* Stats */}
+          <div className="mb-6 grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {(['total', 'rest', 'graphql', 'websocket'] as const).map((key) => {
+              const Icon = STAT_ICONS[key];
+              return (
+                <StatCard
+                  key={key}
+                  label={key === 'total' ? 'Total' : key.toUpperCase()}
+                  value={counts[key]}
+                  icon={Icon ? <Icon size={18} /> : null}
+                />
+              );
+            })}
           </div>
-        </Card>
-      ) : null}
 
-      {mocks && mocks.length > 0 ? (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterTab
-              active={protocolFilter === 'all'}
-              label="All"
-              count={stats.total}
-              onClick={() => setProtocolFilter('all')}
-            />
-            {PROTOCOL_LABELS.filter(({ key }) => stats.byProtocol[key]).map(({ key, label }) => (
-              <FilterTab
-                key={key}
-                active={protocolFilter === key}
-                label={label}
-                count={stats.byProtocol[key] ?? 0}
-                onClick={() => setProtocolFilter(key)}
-              />
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortKey)}
-              aria-label="Sort mocks"
-              className={`${inputClass} w-auto`}
-            >
-              <option value="updated">Recently updated</option>
-              <option value="name">Name (A–Z)</option>
-              <option value="protocol">Protocol</option>
-            </select>
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search mocks…"
-              aria-label="Search mocks"
-              className={`${inputClass} w-full sm:w-56`}
-            />
-          </div>
-        </div>
-      ) : null}
+          {/* Toolbar */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {PROTOCOL_FILTERS.map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={protocolFilter === key}
+                  onClick={() => setProtocolFilter(key)}
+                  className={cn(
+                    'rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+                    protocolFilter === key
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-surface text-muted hover:border-border-strong hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
-      {mocks && mocks.length > 0 && visible.length === 0 ? (
-        <p className="text-sm text-muted">No mocks match the current filter.</p>
-      ) : null}
+            <div className="flex items-center gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="secondary">
+                    <ArrowUpDown size={15} />
+                    {SORT_LABELS[sort]}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+                    <DropdownMenuItem
+                      key={key}
+                      selected={sort === key}
+                      onSelect={() => setSort(key)}
+                    >
+                      {SORT_LABELS[key]}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
 
-      {visible.length > 0 && layout === 'rows' ? (
-        <div className="flex flex-col gap-2.5">
-          {visible.map((mock) => (
-            <button
-              key={mock.id}
-              type="button"
-              onClick={() => open(mock)}
-              className={`${cardClass} flex items-center gap-3.5 px-5 py-[15px] text-left`}
-            >
-              <span className="text-base font-medium">{mock.name}</span>
-              <ProtocolBadge protocol={mock.protocol} />
-              <EnabledBadge isEnabled={mock.isEnabled} />
-              <span className="flex-1" />
-              <span className="text-sm text-muted dark:text-zinc-300">
-                Updated {formatUpdated(mock.updatedAt)}
-              </span>
-              <ChevronRightIcon size={18} className="text-faint" />
-            </button>
-          ))}
-        </div>
-      ) : null}
-
-      {visible.length > 0 && layout === 'grid' ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
-          {visible.map((mock) => (
-            <button
-              key={mock.id}
-              type="button"
-              onClick={() => open(mock)}
-              className={`${cardClass} flex flex-col gap-3.5 px-5 py-[18px] text-left`}
-            >
-              <div className="flex items-center justify-between gap-2.5">
-                <span className="text-base font-medium">{mock.name}</span>
-                <ChevronRightIcon size={18} className="text-faint" />
+              <div className="relative">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint"
+                />
+                <Input
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search mocks…"
+                  aria-label="Search mocks"
+                  className="w-full pl-9 sm:w-56"
+                />
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <ProtocolBadge protocol={mock.protocol} />
-                <EnabledBadge isEnabled={mock.isEnabled} />
+
+              <div className="flex overflow-hidden rounded-lg border border-border">
+                <ViewButton
+                  active={layout === 'rows'}
+                  onClick={() => setLayout('rows')}
+                  label="List view"
+                >
+                  <List size={16} />
+                </ViewButton>
+                <ViewButton
+                  active={layout === 'grid'}
+                  onClick={() => setLayout('grid')}
+                  label="Grid view"
+                >
+                  <LayoutGrid size={16} />
+                </ViewButton>
               </div>
-              <span className="text-sm text-muted dark:text-zinc-300">
-                Updated {formatUpdated(mock.updatedAt)}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+            </div>
+          </div>
+
+          {/* Results */}
+          {visible.length === 0 ? (
+            <Card className="p-8 text-center text-sm text-muted">
+              No mocks match the current filter.
+            </Card>
+          ) : layout === 'rows' ? (
+            <Card className="divide-y divide-border overflow-hidden">
+              {visible.map((mock) => (
+                <button
+                  key={mock.id}
+                  type="button"
+                  onClick={() => open(mock)}
+                  className="flex w-full items-center gap-3.5 px-5 py-3.5 text-left transition-colors hover:bg-surface-2"
+                >
+                  <span className="truncate font-medium text-foreground">{mock.name}</span>
+                  <ProtocolBadge protocol={mock.protocol} />
+                  <EnabledBadge isEnabled={mock.isEnabled} />
+                  <span className="flex-1" />
+                  <span className="hidden text-sm text-muted sm:inline dark:text-zinc-300">
+                    {formatUpdated(mock.updatedAt)}
+                  </span>
+                  <ChevronRight size={17} className="text-faint" />
+                </button>
+              ))}
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              {visible.map((mock) => (
+                <button
+                  key={mock.id}
+                  type="button"
+                  onClick={() => open(mock)}
+                  className="flex flex-col gap-3.5 rounded-xl border border-border bg-surface p-4 text-left shadow-[var(--shadow)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-lift)]"
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <span className="truncate font-medium text-foreground">{mock.name}</span>
+                    <ChevronRight size={17} className="shrink-0 text-faint" />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ProtocolBadge protocol={mock.protocol} />
+                    <EnabledBadge isEnabled={mock.isEnabled} />
+                  </div>
+                  <span className="text-sm text-muted dark:text-zinc-300">
+                    Updated {formatUpdated(mock.updatedAt)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
 
-function FilterTab({
-  active,
-  label,
-  count,
-  onClick,
-}: {
-  active: boolean;
-  label: string;
-  count: number;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
-        active
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-surface text-muted hover:border-border-strong hover:text-foreground'
-      }`}
-    >
-      {label}
-      <span
-        className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold ${
-          active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-surface-2 text-faint'
-        }`}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
-
-function LayoutButton({
+function ViewButton({
   active,
   onClick,
   label,
@@ -277,13 +294,37 @@ function LayoutButton({
       title={label}
       aria-label={label}
       aria-pressed={active}
-      className={`grid h-8 w-9 place-items-center transition-colors ${
+      className={cn(
+        'grid h-9 w-9 place-items-center transition-colors',
         active
           ? 'bg-primary text-primary-foreground'
-          : 'bg-transparent text-muted hover:text-foreground'
-      }`}
+          : 'bg-surface text-muted hover:bg-surface-2 hover:text-foreground',
+      )}
     >
       {children}
     </button>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div>
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-[68px]" />
+        ))}
+      </div>
+      <Skeleton className="mb-4 h-9 w-full max-w-xs" />
+      <Card className="divide-y divide-border">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-3 px-5 py-4">
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-5 w-14 rounded-md" />
+            <span className="flex-1" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </Card>
+    </div>
   );
 }

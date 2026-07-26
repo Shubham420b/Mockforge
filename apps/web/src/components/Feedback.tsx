@@ -55,9 +55,7 @@ export function StatCard({
         <div className="text-2xl font-bold leading-tight tracking-tight text-foreground">
           {value}
         </div>
-        <div className="mt-0.5 truncate text-xs font-medium uppercase tracking-wide text-faint">
-          {label}
-        </div>
+        <div className="mt-0.5 truncate text-xs font-medium uppercase text-faint">{label}</div>
       </div>
     </div>
   );
