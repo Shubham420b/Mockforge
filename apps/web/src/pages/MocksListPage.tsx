@@ -4,10 +4,34 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { ChevronRightIcon, GridIcon, ListIcon, PlusIcon } from '../components/icons';
-import { buttonPrimaryClass, Card, EnabledBadge, ProtocolBadge } from '../components/ui';
+import {
+  buttonPrimaryClass,
+  Card,
+  EnabledBadge,
+  inputClass,
+  ProtocolBadge,
+} from '../components/ui';
 import { useMocksList } from '../hooks/useMocks';
 
 type Layout = 'rows' | 'grid';
+type SortKey = 'updated' | 'name' | 'protocol';
+
+/** Counts shown as summary chips above the list. */
+function summarize(mocks: readonly MockSummary[]) {
+  const byProtocol: Record<string, number> = {};
+  let enabled = 0;
+  for (const mock of mocks) {
+    byProtocol[mock.protocol] = (byProtocol[mock.protocol] ?? 0) + 1;
+    if (mock.isEnabled) enabled += 1;
+  }
+  return { total: mocks.length, byProtocol, enabled };
+}
+
+const PROTOCOL_LABELS: { key: string; label: string }[] = [
+  { key: 'rest', label: 'REST' },
+  { key: 'graphql', label: 'GraphQL' },
+  { key: 'websocket', label: 'WebSocket' },
+];
 
 const cardClass =
   'group cursor-pointer rounded-2xl border border-border bg-surface shadow-[var(--shadow)] transition-[border-color,box-shadow] duration-150 hover:border-border-strong hover:shadow-[var(--shadow-lift)]';
@@ -27,11 +51,30 @@ function formatUpdated(iso: string): string {
 export function MocksListPage() {
   const navigate = useNavigate();
   const [layout, setLayout] = useState<Layout>('rows');
+  const [query, setQuery] = useState('');
+  const [protocolFilter, setProtocolFilter] = useState<string>('all');
+  const [sort, setSort] = useState<SortKey>('updated');
   const { data: mocks, isLoading, error } = useMocksList();
 
   const open = (mock: MockSummary) => {
     void navigate(`/mocks/${mock.id}`);
   };
+
+  const stats = summarize(mocks ?? []);
+  const term = query.trim().toLowerCase();
+  const visible = (mocks ?? [])
+    .filter((mock) => {
+      const matchesProtocol = protocolFilter === 'all' || mock.protocol === protocolFilter;
+      const matchesTerm = term === '' || mock.name.toLowerCase().includes(term);
+      return matchesProtocol && matchesTerm;
+    })
+    .sort((a, b) => {
+      if (sort === 'name') return a.name.localeCompare(b.name);
+      if (sort === 'protocol') {
+        return a.protocol.localeCompare(b.protocol) || a.name.localeCompare(b.name);
+      }
+      return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+    });
 
   return (
     <div>
@@ -86,9 +129,55 @@ export function MocksListPage() {
         </Card>
       ) : null}
 
-      {mocks && mocks.length > 0 && layout === 'rows' ? (
+      {mocks && mocks.length > 0 ? (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterTab
+              active={protocolFilter === 'all'}
+              label="All"
+              count={stats.total}
+              onClick={() => setProtocolFilter('all')}
+            />
+            {PROTOCOL_LABELS.filter(({ key }) => stats.byProtocol[key]).map(({ key, label }) => (
+              <FilterTab
+                key={key}
+                active={protocolFilter === key}
+                label={label}
+                count={stats.byProtocol[key] ?? 0}
+                onClick={() => setProtocolFilter(key)}
+              />
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as SortKey)}
+              aria-label="Sort mocks"
+              className={`${inputClass} w-auto`}
+            >
+              <option value="updated">Recently updated</option>
+              <option value="name">Name (A–Z)</option>
+              <option value="protocol">Protocol</option>
+            </select>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search mocks…"
+              aria-label="Search mocks"
+              className={`${inputClass} w-full sm:w-56`}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {mocks && mocks.length > 0 && visible.length === 0 ? (
+        <p className="text-sm text-muted">No mocks match the current filter.</p>
+      ) : null}
+
+      {visible.length > 0 && layout === 'rows' ? (
         <div className="flex flex-col gap-2.5">
-          {mocks.map((mock) => (
+          {visible.map((mock) => (
             <button
               key={mock.id}
               type="button"
@@ -108,9 +197,9 @@ export function MocksListPage() {
         </div>
       ) : null}
 
-      {mocks && mocks.length > 0 && layout === 'grid' ? (
+      {visible.length > 0 && layout === 'grid' ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">
-          {mocks.map((mock) => (
+          {visible.map((mock) => (
             <button
               key={mock.id}
               type="button"
@@ -133,6 +222,40 @@ export function MocksListPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FilterTab({
+  active,
+  label,
+  count,
+  onClick,
+}: {
+  active: boolean;
+  label: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+        active
+          ? 'border-primary bg-primary text-primary-foreground'
+          : 'border-border bg-surface text-muted hover:border-border-strong hover:text-foreground'
+      }`}
+    >
+      {label}
+      <span
+        className={`min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold ${
+          active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-surface-2 text-faint'
+        }`}
+      >
+        {count}
+      </span>
+    </button>
   );
 }
 
