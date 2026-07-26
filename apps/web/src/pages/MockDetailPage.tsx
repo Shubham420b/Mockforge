@@ -1,28 +1,20 @@
 import { mockConfigSchema } from '@mockforge/shared';
 import type { MockConfig } from '@mockforge/shared';
+import { ArrowLeft, Check, ChevronRight, RefreshCw, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 
+import { EnabledBadge, ProtocolBadge } from '../components/Badge';
 import { BehaviorFields, behaviorValuesFrom, toBehaviorConfig } from '../components/BehaviorFields';
 import type { BehaviorValues } from '../components/BehaviorFields';
+import { Button } from '../components/Button';
 import { ConfigPreview } from '../components/ConfigPreview';
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  RefreshIcon,
-  TrashIcon,
-} from '../components/icons';
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from '../components/Dialog';
+import { Skeleton } from '../components/Feedback';
+import { FieldError, Textarea } from '../components/Field';
 import { LiveUrl } from '../components/LiveUrl';
-import {
-  buttonDangerClass,
-  buttonSecondaryClass,
-  Card,
-  EnabledBadge,
-  ErrorText,
-  inputClass,
-  ProtocolBadge,
-} from '../components/ui';
+import { PageHeader } from '../components/PageHeader';
+import { Card, Section } from '../components/Surface';
 import { useDeleteMock, useMock, useResetMockState, useUpdateMock } from '../hooks/useMocks';
 import { liveGraphqlUrl, liveMockUrl, liveWebsocketUrl } from '../lib/api';
 
@@ -36,7 +28,7 @@ export function MockDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
 
-  const { data: mock, isLoading, error } = useMock(id);
+  const { data: mock, isLoading, isError } = useMock(id);
   const updateMock = useUpdateMock(id);
   const deleteMock = useDeleteMock();
   const resetState = useResetMockState(id);
@@ -48,8 +40,14 @@ export function MockDetailPage() {
   const [configError, setConfigError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  if (isLoading) return <p className="text-muted">Loading…</p>;
-  if (error || !mock) return <p className="text-danger">Failed to load this mock.</p>;
+  if (isLoading) return <DetailSkeleton />;
+  if (isError || !mock) {
+    return (
+      <Card className="border-danger-subtle p-6 text-sm text-danger">
+        Failed to load this mock.
+      </Card>
+    );
+  }
 
   const config = mock.config;
   const behaviorValues: BehaviorValues = behavior ?? {
@@ -99,132 +97,162 @@ export function MockDetailPage() {
   };
 
   const removeMock = async () => {
-    if (!window.confirm(`Delete "${mock.name}" and its live URL permanently?`)) return;
     await deleteMock.mutateAsync(mock.id);
     void navigate('/');
   };
 
   return (
     <div>
-      <button
-        type="button"
-        onClick={() => void navigate('/')}
-        className="mb-3 inline-flex items-center gap-1.5 bg-transparent py-1 text-sm font-medium text-muted transition-colors hover:text-foreground"
-      >
-        <ChevronLeftIcon size={15} />
-        Your mocks
-      </button>
-
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight">{mock.name}</h1>
-        <ProtocolBadge protocol={config.protocol} />
-        <EnabledBadge isEnabled={mock.isEnabled} />
-        <span className="flex-1" />
-        <button
-          type="button"
-          onClick={() => updateMock.mutate({ isEnabled: !mock.isEnabled })}
-          disabled={updateMock.isPending}
-          className={buttonSecondaryClass}
-        >
-          {mock.isEnabled ? 'Disable' : 'Enable'}
-        </button>
-      </div>
+      <PageHeader
+        breadcrumbs={
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted transition-colors hover:text-foreground"
+          >
+            <ArrowLeft size={15} />
+            Mocks
+          </Link>
+        }
+        title={
+          <span className="flex flex-wrap items-center gap-3">
+            {mock.name}
+            <ProtocolBadge protocol={config.protocol} />
+            <EnabledBadge isEnabled={mock.isEnabled} />
+          </span>
+        }
+        actions={
+          <Button
+            variant="secondary"
+            onClick={() => updateMock.mutate({ isEnabled: !mock.isEnabled })}
+            disabled={updateMock.isPending}
+          >
+            {mock.isEnabled ? 'Disable' : 'Enable'}
+          </Button>
+        }
+      />
 
       <div className="flex flex-col gap-4">
-        <Card title="Live URL">
+        <Section title="Live URL">
           <LiveUrl url={liveUrlFor(config, mock.publicId)} />
           <ProtocolHint config={config} publicId={mock.publicId} />
-        </Card>
+        </Section>
 
-        <Card title="Behaviour">
+        <Section title="Behaviour">
           <BehaviorFields
             values={behaviorValues}
             onChange={setBehavior}
             protocol={config.protocol}
           />
           <div className="mt-[18px] flex flex-wrap items-center gap-3">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() => void saveBehaviour().catch(() => undefined)}
               disabled={updateMock.isPending}
-              className={buttonSecondaryClass}
             >
               Save behaviour
-            </button>
-            {saved ? (
+            </Button>
+            {saved && (
               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-success">
-                <CheckIcon size={15} />
+                <Check size={15} />
                 Saved
               </span>
-            ) : null}
+            )}
           </div>
-        </Card>
+        </Section>
 
         <ConfigPreview config={config} />
 
-        <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow)] sm:p-[22px]">
+        <Section title="Advanced — edit config as JSON">
           <button
             type="button"
             onClick={() => setAdvancedOpen((open) => !open)}
-            className="flex w-full items-center gap-2 bg-transparent p-0 text-xs font-semibold uppercase tracking-[0.08em] text-faint"
+            className="flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-foreground"
           >
-            <ChevronRightIcon
-              size={14}
+            <ChevronRight
+              size={15}
               className="transition-transform"
               style={{ transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0deg)' }}
             />
-            Advanced — edit config as JSON
+            {advancedOpen ? 'Hide editor' : 'Show editor'}
           </button>
-          {advancedOpen ? (
+          {advancedOpen && (
             <div className="mt-4">
-              <textarea
-                className={`${inputClass} min-h-[180px] resize-y font-mono text-[12.5px] leading-[1.65]`}
+              <Textarea
+                className="min-h-[200px] font-mono text-[12.5px] leading-[1.65]"
                 value={configJson ?? JSON.stringify(config, null, 2)}
                 onChange={(e) => setConfigJson(e.target.value)}
               />
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                className="mt-3"
                 onClick={() => void saveConfigJson().catch(() => undefined)}
                 disabled={updateMock.isPending}
-                className={`${buttonSecondaryClass} mt-3`}
               >
                 Validate &amp; save
-              </button>
-              <ErrorText>{configError}</ErrorText>
+              </Button>
+              <FieldError>{configError}</FieldError>
             </div>
-          ) : null}
-        </section>
+          )}
+        </Section>
 
-        <section className="rounded-2xl border border-danger-subtle bg-surface p-5 shadow-[var(--shadow)] sm:p-[22px]">
-          <h2 className="mb-3.5 text-xs font-semibold uppercase tracking-[0.08em] text-danger">
-            Danger zone
-          </h2>
+        <Section title="Danger zone" className="border-danger-subtle">
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               onClick={() =>
                 resetState.mutate(undefined, {
                   onSuccess: () => flashNote('State reset — next request re-seeds the data.'),
                 })
               }
               disabled={resetState.isPending}
-              className={buttonSecondaryClass}
             >
-              <RefreshIcon size={15} />
+              <RefreshCw size={15} />
               Reset state
-            </button>
-            <button
-              type="button"
-              onClick={() => void removeMock().catch(() => undefined)}
-              disabled={deleteMock.isPending}
-              className={buttonDangerClass}
-            >
-              <TrashIcon size={15} />
-              Delete mock
-            </button>
-            {note ? <span className="text-sm font-medium text-success">{note}</span> : null}
+            </Button>
+
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button variant="danger" disabled={deleteMock.isPending}>
+                  <Trash2 size={15} />
+                  Delete mock
+                </Button>
+              </DialogTrigger>
+              <DialogContent
+                title="Delete this mock?"
+                description={`"${mock.name}" and its live URL will be permanently removed. This can't be undone.`}
+              >
+                <div className="flex justify-end gap-2.5">
+                  <DialogClose asChild>
+                    <Button variant="ghost">Cancel</Button>
+                  </DialogClose>
+                  <Button
+                    variant="danger"
+                    onClick={() => void removeMock().catch(() => undefined)}
+                    disabled={deleteMock.isPending}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            {note && <span className="text-sm font-medium text-success">{note}</span>}
           </div>
-        </section>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div>
+      <Skeleton className="mb-2 h-4 w-16" />
+      <Skeleton className="mb-6 h-8 w-72" />
+      <div className="flex flex-col gap-4">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-40 w-full" />
+        <Skeleton className="h-48 w-full" />
       </div>
     </div>
   );
