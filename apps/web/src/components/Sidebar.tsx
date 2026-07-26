@@ -1,0 +1,77 @@
+import { LayoutGrid, LogOut, Plus } from 'lucide-react';
+import type { ComponentType } from 'react';
+import { NavLink } from 'react-router';
+
+import { useAuth } from '../lib/auth';
+import { cn } from '../lib/cn';
+import { ThemeToggle } from '../lib/theme';
+
+import { Logo } from './icons';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: ComponentType<{ size?: number }>;
+  end?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { to: '/', label: 'Mocks', icon: LayoutGrid, end: true },
+  { to: '/mocks/new', label: 'New mock', icon: Plus },
+];
+
+export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, logout } = useAuth();
+
+  return (
+    <aside className="flex h-full flex-col border-r border-border bg-surface">
+      <div className="flex h-16 items-center gap-2.5 px-5">
+        <Logo size={26} />
+        <span className="text-base font-bold tracking-tight">MockForge</span>
+      </div>
+
+      <nav className="flex-1 space-y-1 px-3 py-2">
+        {NAV.map(({ to, label, icon: Icon, end }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                isActive
+                  ? 'bg-primary-subtle text-primary-strong'
+                  : 'text-muted hover:bg-surface-2 hover:text-foreground',
+              )
+            }
+          >
+            <Icon size={17} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
+
+      <div className="border-t border-border p-3">
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          {user?.email ? (
+            <span className="truncate text-xs text-muted" title={user.email}>
+              {user.email}
+            </span>
+          ) : (
+            <span />
+          )}
+          <ThemeToggle />
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <LogOut size={17} />
+          Log out
+        </button>
+      </div>
+    </aside>
+  );
+}

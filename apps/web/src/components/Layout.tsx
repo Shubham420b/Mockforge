@@ -1,37 +1,53 @@
-import { Link, Outlet } from 'react-router';
-
-import { useAuth } from '../lib/auth';
-import { ThemeToggle } from '../lib/theme';
+import { Menu } from 'lucide-react';
+import { useState } from 'react';
+import { Outlet } from 'react-router';
 
 import { Logo } from './icons';
+import { Sidebar } from './Sidebar';
 
 export function Layout() {
-  const { user, logout } = useAuth();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-10 border-b border-border bg-[color-mix(in_srgb,var(--background)_80%,transparent)] backdrop-blur-xl">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-6">
-          <Link to="/" className="flex items-center gap-2.5">
-            <Logo size={28} />
-            <span className="text-base font-bold tracking-tight">MockForge</span>
-          </Link>
-          <div className="flex-1" />
-          <ThemeToggle />
-          {user?.email ? (
-            <span className="mf-email text-sm text-muted max-[640px]:hidden">{user.email}</span>
-          ) : null}
+    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[16rem_1fr]">
+      {/* Desktop sidebar */}
+      <div className="sticky top-0 hidden h-screen lg:block">
+        <Sidebar />
+      </div>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 lg:hidden">
+        <button
+          type="button"
+          aria-label="Open menu"
+          onClick={() => setMobileOpen(true)}
+          className="grid size-9 place-items-center rounded-lg border border-border text-muted transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Menu size={18} />
+        </button>
+        <Logo size={22} />
+        <span className="text-sm font-bold tracking-tight">MockForge</span>
+      </header>
+
+      {/* Mobile drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden">
           <button
             type="button"
-            onClick={logout}
-            className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-foreground"
-          >
-            Log out
-          </button>
+            aria-label="Close menu"
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setMobileOpen(false)}
+          />
+          <div className="absolute inset-y-0 left-0 w-64">
+            <Sidebar onNavigate={() => setMobileOpen(false)} />
+          </div>
         </div>
-      </header>
-      <main className="relative z-[1] mx-auto max-w-[1200px] px-6 pb-[88px] pt-10">
-        <Outlet />
+      )}
+
+      <main className="min-w-0">
+        <div className="mx-auto max-w-[1200px] px-5 py-8 sm:px-6 lg:px-10 lg:py-10">
+          <Outlet />
+        </div>
       </main>
     </div>
   );
