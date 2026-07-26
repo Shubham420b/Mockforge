@@ -1,50 +1,74 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginInputSchema, registerInputSchema } from '@mockforge/shared';
+import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 
+import { Button } from '../components/Button';
+import { FieldError, FieldHint, Input, Label } from '../components/Field';
 import { Logo } from '../components/icons';
-import { buttonPrimaryClass, ErrorText, FieldLabel, inputClass } from '../components/ui';
 import { useAuth } from '../lib/auth';
 
 type AuthFormValues = { email: string; password: string };
 
+const HIGHLIGHTS = [
+  'REST, GraphQL & WebSocket from one config',
+  'Stateful CRUD, pagination & filtering',
+  'Configurable latency, errors & rate limits',
+];
+
 /** Login and registration share one layout; `mode` picks the copy + action. */
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   return (
-    <div className="relative z-[1] flex min-h-screen flex-col items-center justify-center px-6">
-      <div className="mb-[26px] flex flex-col items-center gap-3.5">
-        <span className="shadow-[var(--shadow-lift)]">
-          <Logo size={48} />
-        </span>
-        <div className="text-center">
-          <div className="text-[22px] font-bold tracking-tight">MockForge</div>
-          <div className="mt-1 text-sm text-muted">Live mock APIs from plain English.</div>
+    <div className="grid min-h-screen lg:grid-cols-2">
+      {/* Brand panel */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-surface p-12 lg:flex">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'radial-gradient(40rem 24rem at 20% -10%, var(--primary-subtle), transparent 70%)',
+          }}
+          aria-hidden="true"
+        />
+        <div className="relative flex items-center gap-2.5">
+          <Logo size={30} />
+          <span className="text-lg font-bold tracking-tight">MockForge</span>
         </div>
-      </div>
+        <div className="relative">
+          <h1 className="max-w-md text-3xl font-bold leading-tight tracking-tight">
+            Live mock APIs from plain English.
+          </h1>
+          <p className="mt-3 max-w-md text-sm text-muted">
+            Describe an endpoint, paste an example, or point at a database — get a shareable mock in
+            seconds, so the frontend never waits on the backend.
+          </p>
+          <ul className="mt-8 space-y-3">
+            {HIGHLIGHTS.map((item) => (
+              <li key={item} className="flex items-center gap-3 text-sm text-foreground">
+                <span className="grid size-5 place-items-center rounded-full bg-primary-subtle text-primary-strong">
+                  <Check size={13} />
+                </span>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="relative text-xs text-faint">MockForge — API mocking for developers</div>
+      </aside>
 
-      {/* key={mode} remounts the form when switching login <-> register, so the
-          resolver and field state always match the active mode. */}
-      <AuthForm key={mode} mode={mode} />
-
-      <div className="mt-[18px] text-sm text-muted">
-        {mode === 'login' ? (
-          <>
-            Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-medium text-primary-strong hover:underline">
-              Register
-            </Link>
-          </>
-        ) : (
-          <>
-            Already have an account?{' '}
-            <Link to="/login" className="font-medium text-primary-strong hover:underline">
-              Sign in
-            </Link>
-          </>
-        )}
-      </div>
+      {/* Form panel */}
+      <main className="flex items-center justify-center px-6 py-12">
+        <div className="w-full max-w-[380px]">
+          <div className="mb-7 flex flex-col items-center gap-3 text-center lg:hidden">
+            <Logo size={44} />
+            <span className="text-xl font-bold tracking-tight">MockForge</span>
+          </div>
+          {/* key={mode} remounts the form when switching login <-> register. */}
+          <AuthForm key={mode} mode={mode} />
+        </div>
+      </main>
     </div>
   );
 }
@@ -56,8 +80,6 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
 
   const form = useForm<AuthFormValues>({
     resolver: zodResolver(mode === 'login' ? loginInputSchema : registerInputSchema),
-    // Only validate on submit (the button); after a failed submit, re-validate on
-    // change so messages clear as the user fixes them. No errors on blur.
     mode: 'onSubmit',
   });
   const { errors, isSubmitting } = form.formState;
@@ -78,45 +100,65 @@ function AuthForm({ mode }: { mode: 'login' | 'register' }) {
     <form
       noValidate
       onSubmit={(event) => void onSubmit(event)}
-      className="w-full max-w-[380px] rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow)]"
+      className="rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow)]"
     >
-      <div className="mb-[18px] text-base font-semibold">
+      <div className="mb-1 text-lg font-semibold">
         {mode === 'login' ? 'Welcome back' : 'Create your account'}
       </div>
+      <p className="mb-5 text-sm text-muted">
+        {mode === 'login' ? 'Sign in to your mocks.' : 'Start mocking APIs in seconds.'}
+      </p>
 
       <div className="mb-4">
-        <FieldLabel>Email</FieldLabel>
-        <input
+        <Label htmlFor="email">Email</Label>
+        <Input
+          id="email"
           type="email"
           autoComplete="email"
           placeholder="dev@acme.io"
           aria-invalid={errors.email ? 'true' : 'false'}
-          className={inputClass}
           {...form.register('email')}
         />
-        <ErrorText>{errors.email?.message}</ErrorText>
+        <FieldError>{errors.email?.message}</FieldError>
       </div>
+
       <div className="mb-5">
-        <FieldLabel>Password</FieldLabel>
-        <input
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
           type="password"
           autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
           aria-invalid={errors.password ? 'true' : 'false'}
-          className={inputClass}
           {...form.register('password')}
         />
-        <ErrorText>{errors.password?.message}</ErrorText>
+        <FieldError>{errors.password?.message}</FieldError>
         {mode === 'register' && !errors.password && (
-          <p className="mt-1.5 text-[12px] text-muted">
-            At least 8 characters, including a letter and a number.
-          </p>
+          <FieldHint>At least 8 characters, including a letter and a number.</FieldHint>
         )}
       </div>
 
-      <button type="submit" disabled={isSubmitting} className={`${buttonPrimaryClass} w-full`}>
+      <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
         {mode === 'login' ? 'Sign in' : 'Create account'}
-      </button>
-      <ErrorText>{serverError}</ErrorText>
+      </Button>
+      <FieldError>{serverError}</FieldError>
+
+      <div className="mt-5 text-center text-sm text-muted">
+        {mode === 'login' ? (
+          <>
+            Don&apos;t have an account?{' '}
+            <Link to="/register" className="font-medium text-primary-strong hover:underline">
+              Register
+            </Link>
+          </>
+        ) : (
+          <>
+            Already have an account?{' '}
+            <Link to="/login" className="font-medium text-primary-strong hover:underline">
+              Sign in
+            </Link>
+          </>
+        )}
+      </div>
     </form>
   );
 }
