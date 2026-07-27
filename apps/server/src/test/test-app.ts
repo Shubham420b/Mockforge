@@ -4,12 +4,14 @@ import { buildApp } from '../app';
 import type { AppDependencies } from '../app';
 import { AuthService } from '../modules/auth/auth.service';
 import { Argon2PasswordHasher } from '../modules/auth/password-hasher';
+import { FavoritesService } from '../modules/favorites/favorites.service';
 import { GenerationService } from '../modules/generation/generation.service';
 import { MocksService } from '../modules/mocks/mocks.service';
 import { GraphqlRuntimeEngine } from '../runtime/graphql/graphql-runtime';
 import { RestRuntimeEngine } from '../runtime/rest/rest-runtime';
 import { WebsocketRuntimeEngine } from '../runtime/websocket/websocket-runtime';
 
+import { InMemoryFavoriteRepository } from './in-memory-favorite-repository';
 import { InMemoryMockRepository } from './in-memory-mock-repository';
 import { InMemoryMockStateStore } from './in-memory-mock-state-store';
 import { InMemoryUserRepository } from './in-memory-user-repository';
@@ -24,6 +26,9 @@ export function buildTestApp(deps?: Partial<AppDependencies>) {
   const authService =
     deps?.authService ?? new AuthService(new InMemoryUserRepository(), new Argon2PasswordHasher());
   const mocksService = deps?.mocksService ?? new MocksService(mockRepository, stateStore);
+  const favoritesService =
+    deps?.favoritesService ??
+    new FavoritesService(new InMemoryFavoriteRepository(), mockRepository);
   const generationService = deps?.generationService ?? new GenerationService(new FakeProvider());
   const restRuntime = deps?.restRuntime ?? new RestRuntimeEngine(mockRepository, stateStore);
   const graphqlRuntime =
@@ -36,6 +41,7 @@ export function buildTestApp(deps?: Partial<AppDependencies>) {
     deps: {
       authService,
       mocksService,
+      favoritesService,
       generationService,
       restRuntime,
       graphqlRuntime,

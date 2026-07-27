@@ -7,12 +7,13 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
+  id           String     @id @default(uuid())
+  email        String     @unique
   passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
   mocks        Mock[]
+  favorites    Favorite[]
 }
 
 // A mock is data: `config` holds the full validated mock configuration
@@ -29,8 +30,23 @@ model Mock {
   owner     User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
+  favorites Favorite[]
 
   @@index([ownerId])
+}
+
+// A user↔mock favourite. The composite primary key makes favouriting idempotent
+// (a second insert conflicts, never duplicates), and cascading on both sides
+// clears rows automatically when either the user or the mock is deleted.
+model Favorite {
+  userId    String
+  mockId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mock      Mock     @relation(fields: [mockId], references: [id], onDelete: Cascade)
+
+  @@id([userId, mockId])
+  @@index([userId])
 }
 
 enum MockProtocol {

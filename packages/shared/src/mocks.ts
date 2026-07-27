@@ -31,3 +31,8 @@ export interface MockSummary {
 export interface MockDetail extends MockSummary {
   config: MockConfig;
 }
+
+/** Mock ids the current user has favourited, most-recently-favourited first. */
+export interface FavoritesResponse {
+  favorites: string[];
+}

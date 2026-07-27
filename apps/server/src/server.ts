@@ -8,6 +8,8 @@ import { createRedisClient } from './infra/redis';
 import { AuthService } from './modules/auth/auth.service';
 import { Argon2PasswordHasher } from './modules/auth/password-hasher';
 import { PrismaUserRepository } from './modules/auth/user.repository';
+import { PrismaFavoriteRepository } from './modules/favorites/favorite.repository';
+import { FavoritesService } from './modules/favorites/favorites.service';
 import { GenerationService } from './modules/generation/generation.service';
 import { PrismaMockRepository } from './modules/mocks/mock.repository';
 import { MocksService } from './modules/mocks/mocks.service';
@@ -26,6 +28,7 @@ const stateStore = new RedisMockStateStore(redis);
 
 const authService = new AuthService(new PrismaUserRepository(prisma), new Argon2PasswordHasher());
 const mocksService = new MocksService(mockRepository, stateStore);
+const favoritesService = new FavoritesService(new PrismaFavoriteRepository(prisma), mockRepository);
 const generationService = new GenerationService(
   createLlmProvider({ kind: env.LLM_PROVIDER, apiKey: env.LLM_API_KEY, model: env.LLM_MODEL }),
 );
@@ -38,6 +41,7 @@ const app = await buildApp({
   deps: {
     authService,
     mocksService,
+    favoritesService,
     generationService,
     restRuntime,
     graphqlRuntime,

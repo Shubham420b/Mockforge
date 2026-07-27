@@ -9,6 +9,8 @@ import { EmailAlreadyRegisteredError, InvalidCredentialsError } from './modules/
 import { authRoutes } from './modules/auth/auth.routes';
 import type { AuthService } from './modules/auth/auth.service';
 import { jwtPlugin } from './modules/auth/jwt.plugin';
+import { favoritesRoutes } from './modules/favorites/favorites.routes';
+import type { FavoritesService } from './modules/favorites/favorites.service';
 import { DatabaseIntrospectionError } from './modules/generation/generation.errors';
 import { generationRoutes } from './modules/generation/generation.routes';
 import type { GenerationService } from './modules/generation/generation.service';
@@ -32,6 +34,7 @@ import { websocketRuntimeRoutes } from './runtime/websocket/websocket.routes';
 export interface AppDependencies {
   authService: AuthService;
   mocksService: MocksService;
+  favoritesService: FavoritesService;
   generationService: GenerationService;
   restRuntime: RestRuntimeEngine;
   graphqlRuntime: GraphqlRuntimeEngine;
@@ -123,6 +126,10 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
 
   await app.register(authRoutes, { prefix: API_PREFIX, authService: options.deps.authService });
   await app.register(mocksRoutes, { prefix: API_PREFIX, mocksService: options.deps.mocksService });
+  await app.register(favoritesRoutes, {
+    prefix: API_PREFIX,
+    favoritesService: options.deps.favoritesService,
+  });
   await app.register(generationRoutes, {
     prefix: API_PREFIX,
     generationService: options.deps.generationService,
