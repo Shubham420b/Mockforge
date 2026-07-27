@@ -42,10 +42,18 @@ describe('GeminiProvider', () => {
     expect(result.config.resource).toBe('orders');
   });
 
-  it('throws LlmRequestError on a non-2xx status', async () => {
-    const provider = providerWithResponse({ error: 'quota' }, 429);
+  it('throws LlmRequestError on a non-2xx status, capturing the status and body', async () => {
+    const provider = providerWithResponse({ error: 'quota exceeded' }, 429);
 
-    await expect(provider.generateFromDescription(input)).rejects.toBeInstanceOf(LlmRequestError);
+    const thrown = await provider
+      .generateFromDescription(input)
+      .then(() => null)
+      .catch((error: unknown) => error);
+
+    expect(thrown).toBeInstanceOf(LlmRequestError);
+    const error = thrown as LlmRequestError;
+    expect(error.status).toBe(429);
+    expect(error.detail).toContain('quota exceeded');
   });
 
   it('throws GenerationValidationError when the output is not JSON', async () => {

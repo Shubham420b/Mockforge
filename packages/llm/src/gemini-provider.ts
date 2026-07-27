@@ -15,6 +15,13 @@ const DEFAULT_MODEL = 'gemini-2.5-flash';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
 const REQUEST_TIMEOUT_MS = 25_000;
 const TEMPERATURE = 0.4;
+/** Cap the upstream error body we echo into the error so logs stay readable. */
+const MAX_DETAIL_LENGTH = 600;
+
+function truncate(text: string, max: number): string {
+  const trimmed = text.trim();
+  return trimmed.length > max ? `${trimmed.slice(0, max)}… (truncated)` : trimmed;
+}
 
 /** The minimal slice of Gemini's response envelope we depend on. */
 const geminiResponseSchema = z.object({
@@ -85,7 +92,13 @@ export class GeminiProvider implements LlmProvider {
     }
 
     if (!response.ok) {
-      throw new LlmRequestError(`Gemini request failed with status ${response.status}`);
+      // The body is where Gemini explains the failure (quota exhausted, invalid
+      // key, safety block, …) — capture it so it reaches the logs.
+      const detail = await response.text().catch(() => '');
+      throw new LlmRequestError(`Gemini request failed with status ${response.status}`, {
+        status: response.status,
+        detail: detail ? truncate(detail, MAX_DETAIL_LENGTH) : undefined,
+      });
     }
 
     const envelope = geminiResponseSchema.safeParse(await response.json());
