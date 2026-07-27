@@ -45,7 +45,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <span className="text-base font-bold tracking-tight">MockForge</span>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 py-2">
+      {/* Primary nav stays pinned; only the favourites list below it scrolls. */}
+      <div className="shrink-0 px-3 py-2">
         <nav className="space-y-1">
           {NAV.map(({ to, label, icon: Icon, end }) => (
             <NavLink
@@ -67,44 +68,44 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             </NavLink>
           ))}
         </nav>
+      </div>
 
-        <div className="mt-6">
-          <div className="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wide text-faint">
-            Favourites
-          </div>
-          {favMocks.length > 0 ? (
-            <div className="space-y-0.5">
-              {favMocks.map((mock) => (
-                <NavLink
-                  key={mock.id}
-                  to={`/mocks/${mock.id}`}
-                  onClick={onNavigate}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors',
-                      isActive
-                        ? 'bg-primary-subtle text-primary-strong'
-                        : 'text-muted hover:bg-surface-2 hover:text-foreground',
-                    )
-                  }
-                >
-                  <span
-                    className={cn(
-                      'size-1.5 shrink-0 rounded-full',
-                      PROTOCOL_DOT[mock.protocol] ?? 'bg-faint',
-                    )}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{mock.name}</span>
-                </NavLink>
-              ))}
-            </div>
-          ) : (
-            <p className="px-3 py-1 text-xs leading-relaxed text-faint">
-              Star a mock to pin it here for quick access.
-            </p>
-          )}
+      <div className="flex min-h-0 flex-1 flex-col px-3 pb-2">
+        <div className="shrink-0 px-3 pb-1.5 pt-4 text-xs font-semibold uppercase tracking-wide text-faint">
+          Favourites
         </div>
+        {favMocks.length > 0 ? (
+          <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+            {favMocks.map((mock) => (
+              <NavLink
+                key={mock.id}
+                to={`/mocks/${mock.id}`}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  cn(
+                    'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm transition-colors',
+                    isActive
+                      ? 'bg-primary-subtle text-primary-strong'
+                      : 'text-muted hover:bg-surface-2 hover:text-foreground',
+                  )
+                }
+              >
+                <span
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    PROTOCOL_DOT[mock.protocol] ?? 'bg-faint',
+                  )}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{mock.name}</span>
+              </NavLink>
+            ))}
+          </div>
+        ) : (
+          <p className="px-3 py-1 text-xs leading-relaxed text-faint">
+            Star a mock to pin it here for quick access.
+          </p>
+        )}
       </div>
 
       <div className="border-t border-border p-3">
