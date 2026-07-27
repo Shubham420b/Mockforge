@@ -4,8 +4,26 @@ import type { DescribeMockInput, GeneratedMock } from '@mockforge/shared';
 import { describe, expect, it } from 'vitest';
 
 import { GenerationService } from './generation.service';
+import type { GenerationLogger } from './generation.service';
 
 const input: DescribeMockInput = { protocol: 'rest', description: 'a list of orders' };
+
+interface LogLine {
+  level: 'info' | 'warn' | 'error';
+  details: Record<string, unknown>;
+  message: string;
+}
+
+/** Captures every log line so tests can assert on the retry diagnostics. */
+function capturingLogger(): { logger: GenerationLogger; lines: LogLine[] } {
+  const lines: LogLine[] = [];
+  const record = (level: LogLine['level']) => (details: Record<string, unknown>, message: string) =>
+    lines.push({ level, details, message });
+  return {
+    lines,
+    logger: { info: record('info'), warn: record('warn'), error: record('error') },
+  };
+}
 
 /** Skips real backoff waits and records the delays that were requested. */
 function instantSleep(delays: number[]) {
@@ -96,6 +114,47 @@ describe('GenerationService', () => {
     const service = new GenerationService(new FlakyProvider(3), instantSleep([]));
 
     await expect(service.describeMock(input)).rejects.toBeInstanceOf(GenerationValidationError);
+  });
+
+  it('logs each failed attempt and the final give-up with diagnostics', async () => {
+    const { logger, lines } = capturingLogger();
+    const service = new GenerationService(
+      new FlakyProvider(3, new LlmRequestError('rate limited', { status: 429, detail: 'quota' })),
+      instantSleep([]),
+    );
+
+    await expect(service.describeMock(input, logger)).rejects.toBeInstanceOf(LlmRequestError);
+
+    const warnings = lines.filter((line) => line.level === 'warn');
+    expect(warnings).toHaveLength(3);
+    expect(warnings[0]?.details).toMatchObject({
+      operation: 'describe',
+      attempt: 1,
+      maxAttempts: 3,
+      willRetry: true,
+      backoffMs: 500,
+      errorKind: 'LlmRequestError',
+      status: 429,
+      detail: 'quota',
+    });
+    expect(warnings[2]?.details).toMatchObject({ attempt: 3, willRetry: false });
+
+    const errors = lines.filter((line) => line.level === 'error');
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.details).toMatchObject({ operation: 'describe', attempts: 3, status: 429 });
+    expect(errors[0]?.details.totalMs).toEqual(expect.any(Number));
+  });
+
+  it('logs a success line with timing after a retry recovers', async () => {
+    const { logger, lines } = capturingLogger();
+    const service = new GenerationService(new FlakyProvider(1), instantSleep([]));
+
+    await service.describeMock(input, logger);
+
+    const success = lines.find((line) => line.message === 'AI generation succeeded');
+    expect(success?.level).toBe('info');
+    expect(success?.details).toMatchObject({ operation: 'describe', attempt: 2 });
+    expect(success?.details.totalMs).toEqual(expect.any(Number));
   });
 
   it('introspects once then generates a schema-faithful mock (FR-1.8)', async () => {
