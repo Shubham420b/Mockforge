@@ -1,7 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import type { FavoritesResponse } from '@mockforge/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 import type { ReactNode } from 'react';
 
-const STORAGE_KEY = 'mockforge.favorites';
+import { apiFetch } from './api';
+import { useAuth } from './auth';
+
+const FAVORITES_KEY = ['favorites'];
 
 interface FavoritesValue {
   /** Mock ids, most-recently-favourited first. */
@@ -10,46 +15,54 @@ interface FavoritesValue {
   toggle: (id: string) => void;
 }
 
-const FavoritesContext = createContext<FavoritesValue | null>(null);
-
-function load(): string[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
+/**
+ * Kept as a thin wrapper so wiring stays declarative in `main.tsx`; favourites
+ * now live in the database (per user) and are read through react-query, so no
+ * client-side state needs to be provided here.
+ */
 export function FavoritesProvider({ children }: { children: ReactNode }) {
-  const [favorites, setFavorites] = useState<string[]>(load);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(favorites));
-  }, [favorites]);
-
-  const toggle = useCallback((id: string) => {
-    setFavorites((current) =>
-      current.includes(id) ? current.filter((x) => x !== id) : [id, ...current],
-    );
-  }, []);
-
-  const isFavorite = useCallback((id: string) => favorites.includes(id), [favorites]);
-
-  const value = useMemo<FavoritesValue>(
-    () => ({ favorites, isFavorite, toggle }),
-    [favorites, isFavorite, toggle],
-  );
-
-  return <FavoritesContext.Provider value={value}>{children}</FavoritesContext.Provider>;
+  return <>{children}</>;
 }
 
 export function useFavorites(): FavoritesValue {
-  const context = useContext(FavoritesContext);
-  if (!context) {
-    throw new Error('useFavorites must be used within a FavoritesProvider');
-  }
-  return context;
+  const { token } = useAuth();
+  const queryClient = useQueryClient();
+
+  const { data } = useQuery({
+    queryKey: FAVORITES_KEY,
+    queryFn: async () => (await apiFetch<FavoritesResponse>('/api/favorites', { token })).favorites,
+    enabled: token !== null,
+  });
+
+  const favorites = data ?? [];
+
+  const mutation = useMutation({
+    mutationFn: ({ id, next }: { id: string; next: boolean }) =>
+      apiFetch<void>(`/api/favorites/${id}`, { method: next ? 'PUT' : 'DELETE', token }),
+    // Optimistic: reflect the star immediately, roll back if the request fails.
+    onMutate: async ({ id, next }) => {
+      await queryClient.cancelQueries({ queryKey: FAVORITES_KEY });
+      const previous = queryClient.getQueryData<string[]>(FAVORITES_KEY) ?? [];
+      const optimistic = next
+        ? [id, ...previous.filter((x) => x !== id)]
+        : previous.filter((x) => x !== id);
+      queryClient.setQueryData<string[]>(FAVORITES_KEY, optimistic);
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context) {
+        queryClient.setQueryData<string[]>(FAVORITES_KEY, context.previous);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: FAVORITES_KEY }),
+  });
+
+  const isFavorite = useCallback((id: string) => favorites.includes(id), [favorites]);
+
+  const toggle = useCallback(
+    (id: string) => mutation.mutate({ id, next: !favorites.includes(id) }),
+    [favorites, mutation],
+  );
+
+  return { favorites, isFavorite, toggle };
 }
